@@ -122,6 +122,9 @@ var app = new Vue({
         last_size: { window: {width:1.2, height:1.2}, door: {width:0.9, height:2.0} },
         new_boundary: { name: "", temperature: 10 },
         lib_choice: "",
+        // Side panel: full element list in the room breakdown, and which Building sections are open
+        show_all_elements: false,
+        sections: { conditions: true, ventilation: true, vent_advanced: false, floors: true, types: true, defaults: false, plan: false },
         library: M.library,
         icons: ICONS,
         tools: [
@@ -654,6 +657,43 @@ var app = new Vue({
             });
             var vent = calc.ventilation_method=="en12831" ? "EN 12831, "+(calc.ventilation.room_heat_basis=="zone" ? rc.vent.ach_zone : rc.vent.ach_room).toFixed(2)+" ACH" : r.ach+" ACH";
             rows.push({ type: "Ventilation", boundary: vent, orientation: "", A: null, u: null, heat: rc.infiltration_heat });
+            return rows;
+        },
+        // Breakdown with elements of the same construction to the same boundary added together,
+        // largest heat loss first. Walls, floors and ceilings to other heated rooms are one row.
+        breakdown_grouped: function(r) {
+            var rc = this.room_calc(r);
+            if (!rc) return [];
+            var calc = this.calc;
+            var groups = {}, order = [];
+            var rooms = { type: "Heated rooms", boundary: "", orientation: "", A: 0, heat: 0, count: 0, names: [] };
+            rc.elements.forEach(function(e) {
+                if (e===false) return;
+                var el = calc.elements[e.id];
+                if (calc.rooms[e.boundary]!==undefined) {
+                    rooms.A += el.A; rooms.heat += e.heat; rooms.count++;
+                    if (rooms.names.indexOf(e.boundary)==-1) rooms.names.push(e.boundary);
+                    return;
+                }
+                var key = el.type+"|"+e.boundary;
+                var g = groups[key];
+                if (!g) { g = groups[key] = { type: el.type, boundary: e.boundary, orients: [], A: 0, heat: 0, count: 0 }; order.push(g); }
+                g.A += el.A; g.heat += e.heat; g.count++;
+                if (el.orientation && g.orients.indexOf(el.orientation)==-1) g.orients.push(el.orientation);
+            });
+            order.sort(function(a,b){ return b.heat-a.heat; });
+            var rows = order.map(function(g) {
+                return { type: g.type, boundary: g.boundary, orientation: g.orients.join(", "), A: g.A, heat: g.heat, count: g.count };
+            });
+            if (rooms.count) {
+                rooms.boundary = rooms.names.length==1 ? rooms.names[0] : rooms.names.length+" rooms";
+                rooms.title = rooms.names.join(", ");
+                rows.push(rooms);
+            }
+            var b = this.breakdown(r);
+            var vent = b[b.length-1];
+            vent.count = 1;
+            rows.push(vent);
             return rows;
         },
         room_wm2: function(r) {
