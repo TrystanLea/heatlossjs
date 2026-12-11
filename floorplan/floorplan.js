@@ -1928,7 +1928,7 @@ var app = new Vue({
                         if (!r.heated || !cr) return;
                         r.temperature = cr.temperature;
                         r.ach = cr.air_change_an_hour;
-                        ['n_min','qv_ATD','qv_exh','qv_comb'].forEach(function(k) { if (cr[k]!==undefined) r[k] = cr[k]; });
+                        ['n_min','qv_ATD','qv_exh','qv_sup','qv_comb'].forEach(function(k) { if (cr[k]!==undefined) r[k] = cr[k]; });
                         var old = r.radiators;
                         r.radiators = (cr.radiators||[]).map(function(rad, i) {
                             var q = { name: rad.name, heat50k: rad.heat50k, model: rad.model, m: rad.m, c: rad.c };

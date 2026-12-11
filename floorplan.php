@@ -1,4 +1,4 @@
-<?php $v = 20; ?>
+<?php $v = 21; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -254,7 +254,7 @@
             </div>
 
             <template v-if="plan.ventilation_method=='en12831'">
-              <h4>Ventilation <small class="fp-muted">EN 12831</small></h4>
+              <h4>Ventilation <small class="fp-muted">EN 12831 · air flows in m³/h</small></h4>
               <div class="fp-vent" v-if="room_calc(selected_room) && room_calc(selected_room).vent">
                 <div :class="{used: calc.ventilation.room_heat_basis!='zone'}" title="Room value (formula 17), includes the orientation factor">
                   <span>Room</span><b>{{ fmt(room_calc(selected_room).vent.heat_room) }} W</b><small>{{ fmt(room_calc(selected_room).vent.ach_room,2) }} ACH</small>
@@ -266,21 +266,25 @@
                   <span>Envelope</span><b>{{ fmt(room_calc(selected_room).envelope_area,1) }} m²</b>
                 </div>
               </div>
-              <div class="fp-grid4">
-                <div class="fp-field" title="Minimum air change rate">
+              <div class="fp-grid5">
+                <div class="fp-field" title="Minimum air change rate, /hr">
                   <label>Min ACH</label>
                   <input type="number" step="0.1" min="0" v-model.number="selected_room.n_min" @change="commit">
                 </div>
                 <div class="fp-field" title="Design air flow of air terminal devices, e.g trickle vents, m³/h">
-                  <label>ATD m³/h</label>
+                  <label>ATD</label>
                   <input type="number" step="1" min="0" v-model.number="selected_room.qv_ATD" @change="commit">
                 </div>
                 <div class="fp-field" title="Mechanical extract air flow, m³/h">
-                  <label>Extract m³/h</label>
+                  <label>Extract</label>
                   <input type="number" step="1" min="0" v-model.number="selected_room.qv_exh" @change="commit">
                 </div>
+                <div class="fp-field" title="Mechanical supply air flow, e.g MVHR, m³/h. Supplied at the temperature after heat recovery (set in Building).">
+                  <label>Supply</label>
+                  <input type="number" step="1" min="0" v-model.number="selected_room.qv_sup" @change="commit">
+                </div>
                 <div class="fp-field" title="Combustion air flow, e.g open fire or stove, m³/h">
-                  <label>Combust. m³/h</label>
+                  <label>Combust.</label>
                   <input type="number" step="1" min="0" v-model.number="selected_room.qv_comb" @change="commit">
                 </div>
               </div>
@@ -558,6 +562,16 @@
               </div>
             </div>
             <p class="fp-warn" v-if="!(plan.ventilation.q50>0)">Enter an air permeability test result: without one only the minimum air change rates are included.</p>
+            <div class="fp-grid2">
+              <div class="fp-field" title="Heat recovery efficiency of the mechanical supply air (MVHR). Supply air enters at T_e + efficiency x (extract air temperature - T_e). 0 for no heat recovery.">
+                <label>MVHR heat recovery</label>
+                <div class="fp-unit"><input type="number" step="1" min="0" max="100" v-model.number="plan.ventilation.heat_recovery" @change="commit"><span>%</span></div>
+              </div>
+              <div class="fp-field" v-if="calc && calc.house.vent && (calc.house.vent.qv_sup_z>0 || calc.house.vent.qv_exh_z>0)">
+                <label>Supply / extract</label>
+                <div class="fp-muted" style="padding-top:5px">{{ fmt(calc.house.vent.qv_sup_z) }} / {{ fmt(calc.house.vent.qv_exh_z) }} m³/h<template v-if="calc.house.vent.qv_sup_z>0">, supply at {{ fmt(calc.house.vent.T_sup,1) }}°C</template></div>
+              </div>
+            </div>
             <div class="fp-field">
               <label>Leakage envelope includes</label>
               <div class="fp-row">
@@ -591,7 +605,7 @@
                 </select>
               </div>
             </details>
-            <p class="fp-muted">Minimum air changes, trickle vents (ATD), extract and combustion air are set for each room. See <a href="https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017" target="_blank">air change rate calculations</a>.</p>
+            <p class="fp-muted">Minimum air changes, trickle vents (ATD), extract, supply and combustion air are set for each room. See <a href="https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017" target="_blank">air change rate calculations</a>.</p>
           </template>
         </details>
 
@@ -717,7 +731,9 @@
             <tr><td>Leakage envelope area</td><td class="num">{{ fmt(calc.house.vent.envelope_area,1) }} m²</td></tr>
             <tr><td>Air permeability used</td><td class="num">{{ fmt(calc.house.vent.q_env50,2) }} m³/h.m² @ 50 Pa</td></tr>
             <tr><td>n50</td><td class="num">{{ fmt(calc.house.vent.n50,2) }} /hr @ 50 Pa</td></tr>
-            <tr><td>Zone air flow</td><td class="num">{{ fmt(calc.house.vent.qv_env_z) }} m³/h ({{ fmt(calc.house.vent.ach_z,2) }} ACH)</td></tr>
+            <tr><td>Zone air flow <small class="fp-muted">through the envelope</small></td><td class="num">{{ fmt(calc.house.vent.qv_env_z) }} m³/h ({{ fmt(calc.house.vent.ach_z,2) }} ACH)</td></tr>
+            <tr v-if="calc.house.vent.qv_sup_z>0 || calc.house.vent.qv_exh_z>0"><td>Mechanical supply / extract</td><td class="num">{{ fmt(calc.house.vent.qv_sup_z) }} / {{ fmt(calc.house.vent.qv_exh_z) }} m³/h</td></tr>
+            <tr v-if="calc.house.vent.qv_sup_z>0"><td>Supply air temperature <small class="fp-muted">{{ fmt(calc.ventilation.heat_recovery) }}% heat recovery</small></td><td class="num">{{ fmt(calc.house.vent.T_sup,1) }}°C</td></tr>
             <tr><td>Ventilation heat loss, sum of rooms</td><td class="num">{{ fmt(calc.house.ventilation_heat_room) }} W</td></tr>
             <tr><td>Ventilation heat loss, zone</td><td class="num">{{ fmt(calc.house.ventilation_heat_zone) }} W</td></tr>
             <tr v-if="calc.ventilation.room_heat_basis=='room'"><td>Sum of room heat losses <small class="fp-muted">for sizing emitters</small></td><td class="num">{{ fmt(calc.house.heatloss) }} W</td></tr>

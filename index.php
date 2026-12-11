@@ -1,5 +1,5 @@
 <?php 
-    $v = 315;
+    $v = 316;
     $example = file_get_contents("files/heatlossjs_midterrace_24Jul1826.json");
 
 ?>

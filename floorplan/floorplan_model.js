@@ -508,7 +508,7 @@ var floorplan_model = (function () {
                 height: room_height(r),
                 air_change_an_hour: 1*r.ach,
                 // EN 12831 ventilation inputs, edited in the table view
-                n_min: r.n_min, qv_ATD: r.qv_ATD, qv_exh: r.qv_exh, qv_comb: r.qv_comb,
+                n_min: r.n_min, qv_ATD: r.qv_ATD, qv_exh: r.qv_exh, qv_sup: r.qv_sup, qv_comb: r.qv_comb,
                 elements: [],
                 radiators: (r.radiators||[]).map(radiator_config),
                 ufh: clone(r.ufh||[])
@@ -908,7 +908,7 @@ var floorplan_model = (function () {
             temperature: guess_temperature(name) || 20,
             temp_auto: true,
             ach: plan.default_ach,
-            n_min: 0.5, qv_ATD: 0, qv_exh: 0, qv_comb: 0,
+            n_min: 0.5, qv_ATD: 0, qv_exh: 0, qv_sup: 0, qv_comb: 0,
             height: null,
             points: clean_polygon(points),
             edges: {},

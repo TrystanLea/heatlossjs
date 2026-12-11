@@ -308,6 +308,7 @@ td.short { color: var(--short); }
 .fp-room-head .fp-name:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fp-stats4 { grid-template-columns: repeat(4, 1fr); align-items: end; margin: 0 0 12px; }
 .fp-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; }
+.fp-grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 6px; }
 .fp-vent { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
 .fp-vent div { display: flex; flex-direction: column; background: var(--bg); border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; }
 .fp-vent div.used { background: var(--accent-soft); border-color: #b5ddf1; }

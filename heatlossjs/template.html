@@ -162,6 +162,10 @@
               </td>
             </tr>
             <tr>
+              <td title="Heat recovery efficiency of the mechanical supply air (MVHR). Supply air enters at T_e + efficiency x (extract air temperature - T_e).">MVHR heat recovery efficiency</td>
+              <td><input style="width: 60px" type="text" v-model.number="ventilation.heat_recovery" @change="update" @focus="focus" /> <span class="unit">%</span></td>
+            </tr>
+            <tr>
               <td>Leakage envelope includes</td>
               <td>
                 <label v-for="(value,boundaryName) in T" style="margin-right:10px; white-space:nowrap">
@@ -177,6 +181,8 @@
             <tr><td>Air permeability used</td><td>{{ house.vent.q_env50 | toFixed(2) }} <span class="unit">m3/h.m2 @ 50Pa</span></td></tr>
             <tr><td>n50</td><td>{{ house.vent.n50 | toFixed(2) }} <span class="unit">ACH @ 50Pa</span></td></tr>
             <tr><td>Zone air flow</td><td>{{ house.vent.qv_env_z | toFixed(0) }} <span class="unit">m3/h</span> ({{ house.vent.ach_z | toFixed(2) }} ACH)</td></tr>
+            <tr v-if="house.vent.qv_sup_z>0 || house.vent.qv_exh_z>0"><td>Mechanical supply / extract</td><td>{{ house.vent.qv_sup_z | toFixed(0) }} / {{ house.vent.qv_exh_z | toFixed(0) }} <span class="unit">m3/h</span></td></tr>
+            <tr v-if="house.vent.qv_sup_z>0"><td>Supply air temperature</td><td>{{ house.vent.T_sup | toFixed(1) }} <span class="unit">°C</span></td></tr>
             <tr><td>f<sub>i-z</sub></td><td>{{ house.vent.fi_z }}</td></tr>
             <tr><td>Ventilation heat loss, sum of rooms</td><td>{{ house.ventilation_heat_room | toFixed(0) }} <span class="unit">W</span></td></tr>
             <tr><td>Ventilation heat loss, zone</td><td>{{ house.ventilation_heat_zone | toFixed(0) }} <span class="unit">W</span></td></tr>
@@ -218,6 +224,8 @@
           <td style="width: 65px;"><input type="text" v-model.number="room.qv_ATD" @change="update" @focus="focus" /><span class="unit">m3/h</span></td>
           <td style="text-align: right;">Extract:</td>
           <td style="width: 65px;"><input type="text" v-model.number="room.qv_exh" @change="update" @focus="focus" /><span class="unit">m3/h</span></td>
+          <td style="text-align: right;">Supply:</td>
+          <td style="width: 65px;"><input type="text" v-model.number="room.qv_sup" @change="update" @focus="focus" /><span class="unit">m3/h</span></td>
           <td style="text-align: right;">Combustion:</td>
           <td style="width: 65px;"><input type="text" v-model.number="room.qv_comb" @change="update" @focus="focus" /><span class="unit">m3/h</span></td>
           <td style="text-align: right;">Envelope:</td>
