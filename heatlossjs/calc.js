@@ -18,9 +18,14 @@ function calculate() {
         total_external_boundary_area: 0,
         total_unheated_boundary_area: 0,
         total_ground_boundary_area: 0,
+        ventilation_heat: 0,
+        ventilation_heat_room: 0,
+        ventilation_heat_zone: 0,
     };
     
     config.JK = 50;
+
+    ventilation_defaults();
     
     config.heating_MWT *=1;
     if (config.heating_MWT==null || config.heating_MWT=='') config.heating_MWT = 0;
@@ -134,11 +139,17 @@ function calculate() {
         // Print to console total room areas
         console.log("Room: "+z+" Area: "+room.A.toFixed(1)+"  Envelope area: "+room.total_external_area.toFixed(1)+" External boundary area: "+room.total_external_boundary_area.toFixed(1)+" Unheated Area: "+room.total_unheated_boundary_area.toFixed(1)+" Ground Area: "+room.total_ground_boundary_area.toFixed(1));
 
-        // ----------------------------------------------------------------------------------------
-        // Ventilation and infiltration
-        // ----------------------------------------------------------------------------------------
+        // Leakage envelope area used by the EN 12831 ventilation calculation,
+        // made up of the boundaries selected in config.ventilation.envelope
+        room.envelope_area = 0;
+        for (var i in room.elements) {
+            var e = room.elements[i]
+            if (e == false) continue;
+            if (config.ventilation.envelope[e.boundary]) room.envelope_area += config.elements[e.id].A;
+        }
+
         if (room.area==undefined) room.area = 0;
-        
+
         if (room.width>0 && room.length>0) {
             room.area = room.width * room.length
         }
@@ -146,19 +157,47 @@ function calculate() {
 
         config.house.total_area += room.area
         config.house.total_volume += room.volume
-        
+    }
+
+    // ----------------------------------------------------------------------------------------
+    // Ventilation and infiltration air volume flows (m3/h) for each room
+    // ----------------------------------------------------------------------------------------
+    if (config.ventilation_method=="en12831") {
+        ventilation_en12831();
+    }
+
+    for (var z in config.rooms) {
+        var room = config.rooms[z]
+
         var deltaT = room.temperature - config.T.external
-        
-        var infiltration_wk = room.air_change_an_hour * air_change_factor * room.volume
+
+        // Design heat loss and annual demand use different flows for EN 12831:
+        // the room value (with orientation factor) or the zone value for the design heat loss,
+        // and the zone value (the building average) for the annual demand.
+        var qv_heat = 0, qv_kwh = 0;
+        if (config.ventilation_method=="en12831") {
+            qv_heat = config.ventilation.room_heat_basis=="zone" ? room.vent.qv_zone : room.vent.qv_room;
+            qv_kwh = room.vent.qv_zone;
+            room.vent.heat_room = air_change_factor * room.vent.qv_room * deltaT;
+            room.vent.heat_zone = air_change_factor * room.vent.qv_zone * deltaT;
+            config.house.ventilation_heat_room += room.vent.heat_room;
+            config.house.ventilation_heat_zone += room.vent.heat_zone;
+        } else {
+            qv_heat = room.air_change_an_hour * room.volume;
+            qv_kwh = qv_heat;
+        }
+
+        var infiltration_wk = air_change_factor * qv_heat
         room.wk += infiltration_wk
         config.house.wk += infiltration_wk
-        
+
         room.infiltration_heat = infiltration_wk * deltaT
         room.heat += room.infiltration_heat
-        
-        var infiltration_kwh = infiltration_wk * config.degreedays * 0.024
+        config.house.ventilation_heat += room.infiltration_heat
+
+        var infiltration_kwh = air_change_factor * qv_kwh * config.degreedays * 0.024
         room.kwh += infiltration_kwh
-        
+
         // ----------------------------------------------------------------------------------------
         // Radiators
         // ----------------------------------------------------------------------------------------
@@ -218,6 +257,13 @@ function calculate() {
         room.energy += ( -room.heat + room.total_heat_output) * 0.01
     }
     
+    // Building heat load: the room heat losses add up to this, except for EN 12831 with
+    // the room ventilation values, where the whole building uses the zone ventilation instead
+    config.house.building_heatloss = config.house.heatloss;
+    if (config.ventilation_method=="en12831") {
+        config.house.building_heatloss += config.house.ventilation_heat_zone - config.house.ventilation_heat;
+    }
+
     // Heat pump model
     var heatpump_deltaT = config.house.total_heat_output / ((config.heatpump_flow_rate / 60)*4150)
     config.heatpump_flow_temperature = config.heating_MWT + 0.5*heatpump_deltaT;
@@ -233,4 +279,183 @@ function calculate() {
         config.heatpump_COP = get_ecodan_cop(config.heatpump_flow_temperature,config.T.external,(config.house.total_heat_output*0.001)/config.heatpump_capacity);
     }
     config.heatpump_elec = config.house.total_heat_output / config.heatpump_COP 
+}
+
+// =========================================
+// Ventilation settings
+// =========================================
+// config.ventilation_method:
+//   "ach"      air change rate entered for each room (original method)
+//   "en12831"  EN 12831-1:2017 ventilation heat loss from the building air permeability
+//
+// Old files without these settings keep using the per room air change rates.
+// Fills in missing settings on cfg (default: the global config). Also used by the
+// floor plan builder on its plan, where rooms is an array rather than an object.
+function ventilation_defaults(cfg) {
+    if (cfg==undefined) cfg = config;
+    if (cfg.ventilation_method==undefined) cfg.ventilation_method = "ach";
+    if (cfg.ventilation==undefined) cfg.ventilation = {};
+    var v = cfg.ventilation;
+
+    // The MCS air permeability estimate has been removed, a test result is required.
+    // Files saved with it never had a test result entered, the q50 saved with them was an unused default.
+    if (v.air_permeability_method!==undefined) {
+        if (v.air_permeability_method=="mcs") v.q50 = null;
+        delete v.air_permeability_method;
+        delete v.bedrooms;
+    }
+
+    var defaults = {
+        q50: null,                 // m3/h.m2 @ 50 Pa, air permeability test result (required)
+        test_envelope_area: 0,     // m2, envelope area used in the test (0: same as the envelope area here, no correction)
+        fqv: 0.05,                 // volume flow ratio, Table B.8
+        ffac: 8,                   // adjustment for the number of exposed facades: 12 for 1, 8 for more than 1
+        fdir: 2,                   // orientation factor, B.2.14
+        room_heat_basis: "room",   // room heat loss from the "room" (formula 17) or "zone" (formula 16) flow
+        envelope: { external: true, ground: true }  // boundaries that make up the leakage envelope
+    };
+    for (var z in defaults) {
+        if (v[z]==undefined) v[z] = JSON.parse(JSON.stringify(defaults[z]));
+    }
+    if (v.envelope==null || typeof v.envelope!="object") v.envelope = { external: true, ground: true };
+    for (var z in cfg.rooms) {
+        var room = cfg.rooms[z];
+        if (room.n_min==undefined) room.n_min = 0.5;   // minimum air change rate (1/h)
+        if (room.qv_ATD==undefined) room.qv_ATD = 0;   // design air flow of air terminal devices, e.g trickle vents (m3/h)
+        if (room.qv_exh==undefined) room.qv_exh = 0;   // mechanical extract air flow (m3/h)
+        if (room.qv_comb==undefined) room.qv_comb = 0; // combustion air flow, e.g open fire (m3/h)
+    }
+}
+
+// =========================================
+// EN 12831-1:2017 ventilation calculation (6.3.3.3, standard method)
+// Port of https://openenergymonitor.org/tools/ventilation_12831
+// The whole building is treated as one ventilation zone with no mechanical supply,
+// no air transfer between rooms and no open windows.
+// Sets room.vent.qv_room (formula 17) and room.vent.qv_zone (formula 16) in m3/h.
+// =========================================
+function ventilation_en12831() {
+    var v = config.ventilation;
+    var house = config.house;
+
+    var V_z = 0;           // zone volume (m3)
+    var A_env_z = 0;       // zone envelope area (m2)
+    var qv_exh_z = 0;      // formula 25
+    var qv_comb_z = 0;     // formula 26
+    var qv_sup_z = 0;      // formula 27
+    var qv_ATD_design_z = 0; // formula B.1
+    var n_rooms = 0;
+
+    for (var z in config.rooms) {
+        var room = config.rooms[z];
+        V_z += room.volume;
+        A_env_z += room.envelope_area;
+        qv_exh_z += 1*room.qv_exh || 0;
+        qv_comb_z += 1*room.qv_comb || 0;
+        qv_ATD_design_z += 1*room.qv_ATD || 0;
+        n_rooms++;
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Air permeability at 50 Pa, m3/h per m2 of envelope area
+    // ------------------------------------------------------------------------------------
+    // Test result, corrected for a different envelope area used in the test
+    // (e.g the test included party walls that are not part of the envelope here).
+    // Without a test result there is no infiltration, only the minimum air flows: flagged as missing_q50.
+    var missing_q50 = !(1*v.q50>0);
+    var q_env50 = missing_q50 ? 0 : 1*v.q50;
+    if (v.test_envelope_area>0 && A_env_z>0) q_env50 = q_env50 * v.test_envelope_area / A_env_z;
+
+    var fqv_z = 1*v.fqv;
+    var ffac_z = 1*v.ffac;
+    var fdir_z = 1*v.fdir;
+
+    // ratio between the minimum air flows of the single rooms and the resulting air flow of the zone
+    // 1 for a single room, 0.5 for more than one room (Table B.2.9)
+    var fi_z = n_rooms>1 ? 0.5 : 1.0;
+
+    // Pressure exponent for leakages (B.2.14)
+    var v_leak_z = 0.67;
+
+    // Formula 30: ATD air flow at 50 Pa, design pressure difference of the ATDs taken as 4 Pa
+    var qv_ATD_50_z = qv_ATD_design_z * Math.pow(50 / 4, v_leak_z);
+
+    // Formula 22: ATD authority
+    var a_ATD_z = (qv_ATD_50_z + q_env50 * A_env_z)>0 ? qv_ATD_50_z / (qv_ATD_50_z + q_env50 * A_env_z) : 0;
+
+    // Formula 29: adjustment for the additional pressure difference due to unbalanced ventilation
+    var fe_z = 1;
+    var leak_50_z = q_env50 * A_env_z + qv_ATD_50_z;
+    if (leak_50_z>0 && fqv_z>0) {
+        var fe_z_part = (qv_exh_z + qv_comb_z - qv_sup_z) / leak_50_z;
+        fe_z = 1 / (1 + (ffac_z / fqv_z) * Math.pow(fe_z_part, 2));
+    }
+
+    // 6.3.3.3.5 Air flow through additional infiltration into the zone
+    var qv_inf_add_z = leak_50_z * fqv_z * fe_z;
+
+    // 6.3.3.3.4 External air flow into the zone through the building envelope
+    var qv_env_z = Math.max(qv_exh_z + qv_comb_z - qv_sup_z, 0) + qv_inf_add_z;
+
+    // Formula 21: external air flow into the zone through ATDs
+    var qv_ATD_z = a_ATD_z * qv_env_z;
+
+    // Formula 20: external air flow into the zone through leakages
+    var qv_leak_z = (1 - a_ATD_z) * qv_env_z;
+
+    for (var z in config.rooms) {
+        var room = config.rooms[z];
+        var qv_exh_i = 1*room.qv_exh || 0;
+        var qv_comb_i = 1*room.qv_comb || 0;
+        var qv_sup_i = 0;
+        var qv_transfer_ij = 0;
+
+        // Formula 19: external air flow into the room through leakages and ATDs
+        var leak_i = A_env_z>0 ? qv_leak_z * (room.envelope_area / A_env_z) : 0;
+        var ATD_i = qv_ATD_design_z>0 ? qv_ATD_z * ((1*room.qv_ATD || 0) / qv_ATD_design_z) : 0;
+        var qv_leak_ATD_i = leak_i + ATD_i;
+
+        // 6.3.3.3.2 External air flow into the room through the building envelope (with orientation factor)
+        var qv_env_i = 0;
+        if (qv_env_z>0) {
+            qv_env_i = (qv_inf_add_z / qv_env_z) * Math.min(qv_env_z, qv_leak_ATD_i * fdir_z)
+                     + ((qv_env_z - qv_inf_add_z) / qv_env_z) * qv_leak_ATD_i;
+        }
+
+        // Minimum air flow
+        var qv_min_i = (1*room.n_min || 0) * room.volume;
+
+        // 6.3.3.3.3 Technical air flow into the room
+        var qv_techn_i = Math.max(qv_sup_i + qv_transfer_ij, qv_exh_i + qv_comb_i);
+
+        // Formula 17 (room) and 16 (zone), with no supply air or air transfer terms
+        var qv_room = Math.max(qv_env_i, qv_min_i - qv_techn_i);
+        var qv_zone = Math.max(qv_leak_ATD_i, fi_z * qv_min_i - qv_techn_i);
+
+        room.vent = {
+            qv_leak_ATD: qv_leak_ATD_i,
+            qv_env: qv_env_i,
+            qv_min: qv_min_i,
+            qv_room: qv_room,
+            qv_zone: qv_zone,
+            ach_room: room.volume>0 ? qv_room / room.volume : 0,
+            ach_zone: room.volume>0 ? qv_zone / room.volume : 0,
+            min_room: qv_min_i - qv_techn_i > qv_env_i,
+            min_zone: fi_z * qv_min_i - qv_techn_i > qv_leak_ATD_i,
+            heat_room: 0,
+            heat_zone: 0
+        };
+    }
+
+    house.vent = {
+        missing_q50: missing_q50,
+        envelope_area: A_env_z,
+        q_env50: q_env50,
+        n50: V_z>0 ? q_env50 * A_env_z / V_z : 0,
+        fi_z: fi_z,
+        fe_z: fe_z,
+        qv_ATD_design_z: qv_ATD_design_z,
+        qv_env_z: qv_env_z,
+        ach_z: V_z>0 ? qv_env_z / V_z : 0
+    };
 }

@@ -50,6 +50,8 @@ function normalize_plan(plan) {
         if (!r.radiators) r.radiators = [];
         if (!r.ufh) r.ufh = [];
     });
+    // EN 12831 ventilation settings and room inputs (calc.js)
+    ventilation_defaults(plan);
     plan.openings.forEach(function(op) { track(op.id); });
     plan.rooms.forEach(function(r) { r.radiators.forEach(function(rad) { if (rad.id) track(rad.id); }); });
     if (!(plan.next_id>max_id)) plan.next_id = max_id+1;
@@ -650,7 +652,8 @@ var app = new Vue({
                 var el = calc.elements[e.id];
                 return { type: el.type, boundary: e.boundary, orientation: el.orientation, A: el.A, u: el.uvalue, heat: e.heat };
             });
-            rows.push({ type: "Ventilation", boundary: r.ach+" ACH", orientation: "", A: null, u: null, heat: rc.infiltration_heat });
+            var vent = calc.ventilation_method=="en12831" ? "EN 12831, "+(calc.ventilation.room_heat_basis=="zone" ? rc.vent.ach_zone : rc.vent.ach_room).toFixed(2)+" ACH" : r.ach+" ACH";
+            rows.push({ type: "Ventilation", boundary: vent, orientation: "", A: null, u: null, heat: rc.infiltration_heat });
             return rows;
         },
         room_wm2: function(r) {
@@ -1874,7 +1877,7 @@ var app = new Vue({
                 }
                 var plan = c.floorplan;
                 // Settings and radiators may have been edited in the table view since
-                ['project_name','degreedays','heating_MWT','heatpump_flow_rate','heatpump_capacity','cop_calculation_method','T','element_type'].forEach(function(k) {
+                ['project_name','degreedays','heating_MWT','heatpump_flow_rate','heatpump_capacity','cop_calculation_method','ventilation_method','ventilation','T','element_type'].forEach(function(k) {
                     if (c[k]!==undefined) plan[k] = c[k];
                 });
                 normalize_plan(plan);
@@ -1885,6 +1888,7 @@ var app = new Vue({
                         if (!r.heated || !cr) return;
                         r.temperature = cr.temperature;
                         r.ach = cr.air_change_an_hour;
+                        ['n_min','qv_ATD','qv_exh','qv_comb'].forEach(function(k) { if (cr[k]!==undefined) r[k] = cr[k]; });
                         var old = r.radiators;
                         r.radiators = (cr.radiators||[]).map(function(rad, i) {
                             var q = { name: rad.name, heat50k: rad.heat50k, model: rad.model, m: rad.m, c: rad.c };

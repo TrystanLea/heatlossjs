@@ -1,4 +1,4 @@
-<?php $v = 13; ?>
+<?php $v = 19; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -30,7 +30,7 @@
     </div>
 
     <div class="fp-headline" v-if="calc" @click="tab='results'" title="Show results">
-      <div><b>{{ fmt(calc.house.heatloss) }}</b> <small>W</small></div>
+      <div><b>{{ fmt(calc.house.building_heatloss) }}</b> <small>W</small></div>
       <div class="fp-headline-sub">{{ fmt(calc.house.kwh) }} kWh/yr</div>
     </div>
 
@@ -237,13 +237,31 @@
                 <label>Temperature</label>
                 <div class="fp-unit"><input type="number" step="0.5" v-model.number="selected_room.temperature" @input="on_room_temperature(selected_room)" @change="commit"><span>°C</span></div>
               </div>
-              <div class="fp-field">
+              <div class="fp-field" v-if="plan.ventilation_method!='en12831'">
                 <label>Air changes</label>
                 <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="selected_room.ach" @change="commit"><span>/hr</span></div>
               </div>
               <div class="fp-field">
                 <label>Ceiling height</label>
                 <div class="fp-unit"><input type="number" step="0.05" min="0" v-model.number="selected_room.height" :placeholder="level.height" @change="commit"><span>m</span></div>
+              </div>
+            </div>
+            <div class="fp-grid2" v-if="plan.ventilation_method=='en12831'">
+              <div class="fp-field" title="Minimum air change rate">
+                <label>Min air changes</label>
+                <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="selected_room.n_min" @change="commit"><span>/hr</span></div>
+              </div>
+              <div class="fp-field" title="Design air flow of air terminal devices, e.g trickle vents">
+                <label>ATD flow</label>
+                <div class="fp-unit"><input type="number" step="1" min="0" v-model.number="selected_room.qv_ATD" @change="commit"><span>m³/h</span></div>
+              </div>
+              <div class="fp-field" title="Mechanical extract air flow">
+                <label>Extract</label>
+                <div class="fp-unit"><input type="number" step="1" min="0" v-model.number="selected_room.qv_exh" @change="commit"><span>m³/h</span></div>
+              </div>
+              <div class="fp-field" title="Combustion air flow, e.g open fire or stove">
+                <label>Combustion air</label>
+                <div class="fp-unit"><input type="number" step="1" min="0" v-model.number="selected_room.qv_comb" @change="commit"><span>m³/h</span></div>
               </div>
             </div>
           </template>
@@ -255,14 +273,11 @@
               <div><span>Heat loss</span><b class="fp-big">{{ fmt(room_calc(selected_room).heat) }} W</b></div>
               <div><span>Per m²</span><b>{{ fmt(room_wm2(selected_room)) }} W/m²</b></div>
             </template>
-          </div>
-
-          <h4>Walls <small class="fp-muted">click a length to edit</small></h4>
-          <div class="fp-walls">
-            <div v-for="(e,i) in room_dims" :key="i" class="fp-wall-row">
-              <span class="fp-muted">Wall {{ i+1 }}</span>
-              <input type="number" step="0.05" min="0.1" :value="e.len.toFixed(2)" @change="set_edge_length(selected_room, e.edge, parseFloat($event.target.value))"><span class="fp-muted">m</span>
-            </div>
+            <template v-if="room_calc(selected_room) && room_calc(selected_room).vent && calc.ventilation_method=='en12831'">
+              <div><span>Ventilation, room</span><b>{{ fmt(room_calc(selected_room).vent.heat_room) }} W <small class="fp-muted">{{ fmt(room_calc(selected_room).vent.ach_room,2) }} ACH</small></b></div>
+              <div><span>Ventilation, zone</span><b>{{ fmt(room_calc(selected_room).vent.heat_zone) }} W <small class="fp-muted">{{ fmt(room_calc(selected_room).vent.ach_zone,2) }} ACH</small></b></div>
+              <div><span>Leakage envelope</span><b>{{ fmt(room_calc(selected_room).envelope_area,1) }} m²</b></div>
+            </template>
           </div>
 
           <template v-if="room_calc(selected_room)">
@@ -497,12 +512,65 @@
             <label>Degree days</label>
             <input type="number" step="1" v-model.number="plan.degreedays" @change="commit">
           </div>
-          <div class="fp-field">
+          <div class="fp-field" v-if="plan.ventilation_method!='en12831'">
             <label>Default air changes</label>
             <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="plan.default_ach" @change="commit"><span>/hr</span></div>
             <button class="fp-link" @click="apply_default_ach">Apply to all rooms</button>
           </div>
         </div>
+
+        <h4>Ventilation</h4>
+        <div class="fp-field">
+          <label>Ventilation heat loss method</label>
+          <select v-model="plan.ventilation_method" @change="commit">
+            <option value="ach">Air change rate entered for each room</option>
+            <option value="en12831">EN 12831-1:2017 from air permeability</option>
+          </select>
+        </div>
+        <template v-if="plan.ventilation_method=='en12831'">
+          <div class="fp-grid2">
+            <div class="fp-field" title="Air permeability test result at 50 Pa">
+              <label>Test result q50</label>
+              <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="plan.ventilation.q50" @change="commit"><span>m³/h.m²</span></div>
+            </div>
+            <div class="fp-field" title="If the test used a different envelope area (e.g including party walls) the result is corrected to the envelope area here. 0 for no correction.">
+              <label>Envelope area in test</label>
+              <div class="fp-unit"><input type="number" step="1" min="0" v-model.number="plan.ventilation.test_envelope_area" @change="commit"><span>m² (0: none)</span></div>
+            </div>
+          </div>
+          <p class="fp-warn" v-if="!(plan.ventilation.q50>0)">Enter an air permeability test result: without one only the minimum air change rates are included.</p>
+          <div class="fp-grid3">
+            <div class="fp-field" title="Volume flow ratio, EN 12831 Table B.8">
+              <label>f<sub>qv</sub> (B.8)</label>
+              <input type="number" step="0.01" min="0" v-model.number="plan.ventilation.fqv" @change="commit">
+            </div>
+            <div class="fp-field">
+              <label>Exposed facades</label>
+              <select v-model.number="plan.ventilation.ffac" @change="commit">
+                <option :value="12">1</option>
+                <option :value="8">More than 1</option>
+              </select>
+            </div>
+            <div class="fp-field" title="Orientation factor, EN 12831 B.2.14">
+              <label>f<sub>dir</sub> (B.2.14)</label>
+              <input type="number" step="0.1" min="1" v-model.number="plan.ventilation.fdir" @change="commit">
+            </div>
+          </div>
+          <div class="fp-field" title="EN 12831 gives a higher room value (wind facing rooms, formula 17, for sizing emitters) and a lower zone value (whole building average, formula 16). The annual demand always uses the zone value.">
+            <label>Room heat loss uses</label>
+            <select v-model="plan.ventilation.room_heat_basis" @change="commit">
+              <option value="room">Room value (formula 17), for sizing emitters</option>
+              <option value="zone">Zone value (formula 16)</option>
+            </select>
+          </div>
+          <div class="fp-field">
+            <label>Leakage envelope includes</label>
+            <div class="fp-row">
+              <label class="fp-check" v-for="(t,name) in plan.T" :key="'env'+name"><input type="checkbox" v-model="plan.ventilation.envelope[name]" @change="commit"> {{ name }}</label>
+            </div>
+          </div>
+          <p class="fp-muted">Each room has a minimum air change rate, air terminal devices (e.g trickle vents) and extract and combustion air flows, set in the room panel. See <a href="https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017" target="_blank">air change rate calculations</a>.</p>
+        </template>
 
         <h4>Floors</h4>
         <table class="fp-table fp-edit">
@@ -579,10 +647,10 @@
       <!-- ============================== Results ============================== -->
       <div class="fp-panel" v-if="tab=='results' && calc">
         <div class="fp-results-head">
-          <div><span>Heat loss at {{ plan.T.external }}°C</span><b>{{ fmt(calc.house.heatloss) }} W</b></div>
+          <div><span>Heat loss at {{ plan.T.external }}°C</span><b>{{ fmt(calc.house.building_heatloss) }} W</b></div>
           <div><span>Annual heating demand</span><b>{{ fmt(calc.house.kwh) }} kWh</b></div>
           <div><span>Floor area</span><b>{{ fmt(calc.house.total_area,1) }} m²</b></div>
-          <div><span>Heat loss per m²</span><b>{{ calc.house.total_area>0 ? fmt(calc.house.heatloss/calc.house.total_area) : '-' }} W/m²</b></div>
+          <div><span>Heat loss per m²</span><b>{{ calc.house.total_area>0 ? fmt(calc.house.building_heatloss/calc.house.total_area) : '-' }} W/m²</b></div>
         </div>
 
         <ul class="fp-warnings" v-if="analysis.warnings.length">
@@ -610,6 +678,20 @@
           <tr><td>Ground boundary area</td><td class="num">{{ fmt(calc.house.total_ground_boundary_area,1) }} m²</td></tr>
           <tr><td>Internal heat balance <small class="fp-muted">(should be zero)</small></td><td class="num">{{ fmt(calc.house.internal_heat_balance) }} W</td></tr>
         </table>
+
+        <template v-if="calc.ventilation_method=='en12831' && calc.house.vent">
+          <h4>Ventilation <small class="fp-muted">EN 12831-1:2017</small></h4>
+          <p class="fp-warn" v-if="calc.house.vent.missing_q50">No air permeability test result: only the minimum air change rates are included. Enter it in Building.</p>
+          <table class="fp-table">
+            <tr><td>Leakage envelope area</td><td class="num">{{ fmt(calc.house.vent.envelope_area,1) }} m²</td></tr>
+            <tr><td>Air permeability used</td><td class="num">{{ fmt(calc.house.vent.q_env50,2) }} m³/h.m² @ 50 Pa</td></tr>
+            <tr><td>n50</td><td class="num">{{ fmt(calc.house.vent.n50,2) }} /hr @ 50 Pa</td></tr>
+            <tr><td>Zone air flow</td><td class="num">{{ fmt(calc.house.vent.qv_env_z) }} m³/h ({{ fmt(calc.house.vent.ach_z,2) }} ACH)</td></tr>
+            <tr><td>Ventilation heat loss, sum of rooms</td><td class="num">{{ fmt(calc.house.ventilation_heat_room) }} W</td></tr>
+            <tr><td>Ventilation heat loss, zone</td><td class="num">{{ fmt(calc.house.ventilation_heat_zone) }} W</td></tr>
+            <tr v-if="calc.ventilation.room_heat_basis=='room'"><td>Sum of room heat losses <small class="fp-muted">for sizing emitters</small></td><td class="num">{{ fmt(calc.house.heatloss) }} W</td></tr>
+          </table>
+        </template>
 
         <h4>Heat pump</h4>
         <div class="fp-grid2">

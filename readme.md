@@ -19,6 +19,13 @@ Create html page, load heatloss.js tool with the following:
     
 Define your building in json object input definition (loaded in the first line above).
 
+### Ventilation heat loss
+
+The Ventilation section selects how ventilation heat loss is calculated:
+
+- **Air change rate entered for each room** (default, and used for older files).
+- **EN 12831-1:2017 from air permeability**: the standard method (6.3.3.3) from an air permeability (blower door) test result, which is required. The result can be corrected for a different test envelope area, e.g. one that included party walls. Each room has a minimum air change rate, air terminal devices (e.g. trickle vents), and extract and combustion air flows. The leakage envelope area is the area of the elements on the boundaries ticked (external and ground by default). EN 12831 gives a higher room value (formula 17), which is used for the room heat losses and emitter sizing by default, and a lower zone value for the whole building (formula 16), which is shown as the building heat load and used for the annual demand. This is a port of the [EN12831 ventilation tool](https://openenergymonitor.org/tools/ventilation_12831), see [air change rate calculations](https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017).
+
 ### Floor plan builder
 
 Open [floorplan.php](floorplan.php) to draw the building instead of typing in each element. The floor plan code lives in [floorplan/](floorplan/) and uses the shared calculation in heatlossjs/calc.js.

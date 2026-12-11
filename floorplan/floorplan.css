@@ -97,7 +97,7 @@ kbd {
 .fp-svg { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 
 .fp-side {
-  width: 380px;
+  width: 440px;
   flex-shrink: 0;
   background: var(--panel);
   border-left: 1px solid var(--line);
@@ -253,7 +253,7 @@ kbd {
 .fp-field input, .fp-field select, .fp-rad input, .fp-rad select, .fp-edit input, .fp-lib {
   border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: #fff; width: 100%; min-width: 0;
 }
-.fp-field input:focus, .fp-field select:focus, .fp-rad input:focus, .fp-edit input:focus, .fp-walls input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fp-field input:focus, .fp-field select:focus, .fp-rad input:focus, .fp-edit input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fp-name { font-size: 16px !important; font-weight: 600; }
 
 .fp-unit { display: flex; align-items: center; gap: 4px; }
@@ -275,11 +275,6 @@ kbd {
 .fp-stats span { font-size: 11px; color: var(--muted); }
 .fp-stats b { font-variant-numeric: tabular-nums; }
 .fp-big { font-size: 18px; }
-
-.fp-walls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
-.fp-wall-row { display: flex; align-items: center; gap: 6px; }
-.fp-wall-row .fp-muted:first-child { width: 48px; }
-.fp-walls input { width: 70px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 
 .fp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fp-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11px; padding: 4px 4px; border-bottom: 1px solid var(--line); }
@@ -315,6 +310,7 @@ td.short { color: var(--short); }
 .fp-results-head span { font-size: 11px; color: var(--muted); }
 .fp-results-head b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .fp-warnings { background: #fff7e6; border: 1px solid #f5d79e; border-radius: 8px; padding: 8px 12px 8px 28px; font-size: 13px; color: #8a5a00; }
+.fp-warn { background: #fff7e6; border: 1px solid #f5d79e; border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #8a5a00; margin: 6px 0 10px; }
 
 /* ------------------------------------------------------------------ */
 /* Narrow screens                                                     */
