@@ -1,4 +1,4 @@
-<?php $v = 21; ?>
+<?php $v = 22; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeatLoss.js floor plan</title>
 <link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=<?php echo $v; ?>" />
-<script src="misc/vue-2.7.16.min.js"></script>
+<script src="misc/vue-3.5.47.global.prod.js"></script>
 </head>
 <body>
 
-<div id="floorplan"></div>
+<div id="floorplan-mount"></div>
 
 <script type="text/x-template" id="floorplan-template">
 <div id="floorplan" class="fp">
@@ -79,10 +79,10 @@
             :class="['room', {hover: hover_room==r.id && !drag, multi: multi.indexOf(r.id)!=-1}]"/>
 
           <polygon v-for="o in level_opening_shapes" :key="'ob'+o.op.id" :points="poly(o.rect)" :class="['opening-band', 'opening-band-'+o.op.kind]"/>
-          <template v-for="o in level_opening_shapes">
-            <line v-for="(l,i) in o.jambs" :key="'oj'+o.op.id+'-'+i" v-bind="l" :class="['opening-jamb', 'opening-jamb-'+o.op.kind]"/>
-            <line v-for="(l,i) in o.lines" :key="'ol'+o.op.id+'-'+i" v-bind="l" :class="['opening-glass', 'opening-glass-'+o.op.kind]"/>
-          </template>
+          <g v-for="o in level_opening_shapes" :key="'og'+o.op.id">
+            <line v-for="(l,i) in o.jambs" :key="'oj'+i" v-bind="l" :class="['opening-jamb', 'opening-jamb-'+o.op.kind]"/>
+            <line v-for="(l,i) in o.lines" :key="'ol'+i" v-bind="l" :class="['opening-glass', 'opening-glass-'+o.op.kind]"/>
+          </g>
 
           <line v-for="(w,i) in level_walls" :key="'w'+i" :x1="sx(w.x1)" :y1="sy(w.y1)" :x2="sx(w.x2)" :y2="sy(w.y2)"
             :class="['wall', 'wall-'+wall_class(w)]"/>
@@ -94,7 +94,7 @@
           <polygon v-if="selected_room && selected_room.level==level.id" :points="poly(selected_room.points)" class="room-selected"/>
           <line v-if="selected_wall" :x1="sx(selected_wall.x1)" :y1="sy(selected_wall.y1)" :x2="sx(selected_wall.x2)" :y2="sy(selected_wall.y2)" class="wall-selected"/>
 
-          <polygon v-for="o in level_opening_shapes" v-if="selected_opening===o.op" :key="'os'+o.op.id" :points="poly(o.rect)" class="opening-selected"/>
+          <template v-for="o in level_opening_shapes" :key="'os'+o.op.id"><polygon v-if="selected_opening===o.op" :points="poly(o.rect)" class="opening-selected"/></template>
           <line v-for="op in level_loose_openings" :key="op.id" v-bind="opening_line(op)"
             :class="['opening', 'opening-'+op.kind, {selected: selected_opening===op}]"/>
           <polygon v-if="ghost && opening_rect(ghost)" :points="poly(opening_rect(ghost))" :class="['opening-band', 'opening-band-'+ghost.kind, 'opening-ghost']"/>
@@ -705,14 +705,14 @@
         <h4>Rooms</h4>
         <table class="fp-table fp-clickable">
           <tr><th>Room</th><th class="num">°C</th><th class="num">m²</th><th class="num">W</th><th class="num">W/m²</th><th class="num" v-if="has_radiators">Emitters</th></tr>
-          <tr v-for="r in heated_rooms" :key="r.id" @click="goto_room(r)" v-if="room_calc(r)">
+          <template v-for="r in heated_rooms" :key="r.id"><tr @click="goto_room(r)" v-if="room_calc(r)">
             <td>{{ r.name }} <small class="fp-muted" v-if="plan.levels.length>1">{{ level_name(r.level) }}</small></td>
             <td class="num">{{ r.temperature }}</td>
             <td class="num">{{ fmt(room_calc(r).area,1) }}</td>
             <td class="num"><b>{{ fmt(room_calc(r).heat) }}</b></td>
             <td class="num">{{ fmt(room_wm2(r)) }}</td>
             <td class="num" v-if="has_radiators" :class="room_calc(r).total_heat_output>=room_calc(r).heat-1 ? 'ok' : 'short'">{{ fmt(room_calc(r).total_heat_output) }}</td>
-          </tr>
+          </tr></template>
         </table>
 
         <h4>Building fabric</h4>

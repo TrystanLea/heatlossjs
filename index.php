@@ -1,10 +1,10 @@
 <?php 
-    $v = 316;
+    $v = 317;
     $example = file_get_contents("files/heatlossjs_midterrace_24Jul1826.json");
 
 ?>
 <script src="misc/jquery-3.7.1.min.js"></script>
-<script src="misc/vue-2.7.16.min.js"></script>
+<script src="misc/vue-3.5.47.global.prod.js"></script>
 
 <style>
   body { font-family:arial; text-align:center; }

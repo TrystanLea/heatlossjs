@@ -21,12 +21,17 @@ var dynamic_simulation_interval = false;
 config.solver_running = false;
 
 var app = {};
+var vue_app = null;
 
 function load_app() {
+    // Opening a file replaces the config, start a new app for it
+    if (vue_app) vue_app.unmount();
     $("#heatloss").html(template);
-    app = new Vue({
-        el: '#heatloss',
-        data: config,
+    // calculate() in calc.js works on the global config: make it the reactive
+    // proxy so that changes made by calculate() update the view
+    config = Vue.reactive(config);
+    vue_app = Vue.createApp({
+        data: function() { return config; },
         methods: {
             update: function() {
                 calculate();
@@ -288,10 +293,9 @@ function load_app() {
             stop_solver: function() {
                 clearInterval(dynamic_simulation_interval);
                 config.solver_running = false;
-            }
-        },
-        
-        filters: {
+            },
+
+            // Formatting, used in the template
             toFixed: function(val,dp) {
                 if (isNaN(val)) {
                     return val;
@@ -305,6 +309,7 @@ function load_app() {
             }
         }
     });
+    app = vue_app.mount('#heatloss');
 }
 
 // dynamic_simulation_interval = setInterval(dynamic,100);

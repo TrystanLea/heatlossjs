@@ -6,8 +6,8 @@ A small open source room by room heat loss calculator
 
 Create html page, load heatloss.js tool with the following:
 
-    <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vue@2"></script>
+    <script src="misc/jquery-3.7.1.min.js"></script>
+    <script src="misc/vue-3.5.47.global.prod.js"></script>
     
     <script type="text/javascript" src="files/config_new.js"></script>
     <script type="text/javascript" src="files/bothylab_data.js"></script>

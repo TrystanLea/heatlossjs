@@ -80,7 +80,7 @@
           </tr>
           <tr>
             <td>Flow temperature</td>
-            <td>{{ heatpump_flow_temperature | toFixed(1) }} <span class="unit">C</span></td>
+            <td>{{ toFixed(heatpump_flow_temperature, 1) }} <span class="unit">C</span></td>
           </tr>
           <tr>
             <td>COP Calculation</td>
@@ -97,11 +97,11 @@
           </tr>
           <tr>
             <td>COP</td>
-            <td>{{ heatpump_COP | toFixed(2) }}</td>
+            <td>{{ toFixed(heatpump_COP, 2) }}</td>
           </tr>
           <tr>
             <td>Electric input</td>
-            <td>{{ heatpump_elec | toFixed(0) }} <span class="unit">W</span></td>
+            <td>{{ toFixed(heatpump_elec, 0) }} <span class="unit">W</span></td>
           </tr>
         </table> 
     </div>
@@ -177,15 +177,15 @@
         </div>
         <div style="width: 50%; float: right;" v-if="house.vent">
           <table>
-            <tr><td>Envelope area</td><td style="width:140px">{{ house.vent.envelope_area | toFixed(1) }} <span class="unit">m2</span></td></tr>
-            <tr><td>Air permeability used</td><td>{{ house.vent.q_env50 | toFixed(2) }} <span class="unit">m3/h.m2 @ 50Pa</span></td></tr>
-            <tr><td>n50</td><td>{{ house.vent.n50 | toFixed(2) }} <span class="unit">ACH @ 50Pa</span></td></tr>
-            <tr><td>Zone air flow</td><td>{{ house.vent.qv_env_z | toFixed(0) }} <span class="unit">m3/h</span> ({{ house.vent.ach_z | toFixed(2) }} ACH)</td></tr>
-            <tr v-if="house.vent.qv_sup_z>0 || house.vent.qv_exh_z>0"><td>Mechanical supply / extract</td><td>{{ house.vent.qv_sup_z | toFixed(0) }} / {{ house.vent.qv_exh_z | toFixed(0) }} <span class="unit">m3/h</span></td></tr>
-            <tr v-if="house.vent.qv_sup_z>0"><td>Supply air temperature</td><td>{{ house.vent.T_sup | toFixed(1) }} <span class="unit">°C</span></td></tr>
+            <tr><td>Envelope area</td><td style="width:140px">{{ toFixed(house.vent.envelope_area, 1) }} <span class="unit">m2</span></td></tr>
+            <tr><td>Air permeability used</td><td>{{ toFixed(house.vent.q_env50, 2) }} <span class="unit">m3/h.m2 @ 50Pa</span></td></tr>
+            <tr><td>n50</td><td>{{ toFixed(house.vent.n50, 2) }} <span class="unit">ACH @ 50Pa</span></td></tr>
+            <tr><td>Zone air flow</td><td>{{ toFixed(house.vent.qv_env_z, 0) }} <span class="unit">m3/h</span> ({{ toFixed(house.vent.ach_z, 2) }} ACH)</td></tr>
+            <tr v-if="house.vent.qv_sup_z>0 || house.vent.qv_exh_z>0"><td>Mechanical supply / extract</td><td>{{ toFixed(house.vent.qv_sup_z, 0) }} / {{ toFixed(house.vent.qv_exh_z, 0) }} <span class="unit">m3/h</span></td></tr>
+            <tr v-if="house.vent.qv_sup_z>0"><td>Supply air temperature</td><td>{{ toFixed(house.vent.T_sup, 1) }} <span class="unit">°C</span></td></tr>
             <tr><td>f<sub>i-z</sub></td><td>{{ house.vent.fi_z }}</td></tr>
-            <tr><td>Ventilation heat loss, sum of rooms</td><td>{{ house.ventilation_heat_room | toFixed(0) }} <span class="unit">W</span></td></tr>
-            <tr><td>Ventilation heat loss, zone</td><td>{{ house.ventilation_heat_zone | toFixed(0) }} <span class="unit">W</span></td></tr>
+            <tr><td>Ventilation heat loss, sum of rooms</td><td>{{ toFixed(house.ventilation_heat_room, 0) }} <span class="unit">W</span></td></tr>
+            <tr><td>Ventilation heat loss, zone</td><td>{{ toFixed(house.ventilation_heat_zone, 0) }} <span class="unit">W</span></td></tr>
           </table>
         </div>
         <div style="clear: both;"></div>
@@ -200,7 +200,7 @@
 
   <div class="room" v-for="(room,roomName) in rooms">
     <div class="room-heading" @click="toggleSection(roomName)">
-      <b><b>Room: {{ roomName }}</b> {{ room.heat | toFixed(0) }}W {{ room.kwh | toFixed(0) }} kWh</b>
+      <b><b>Room: {{ roomName }}</b> {{ toFixed(room.heat, 0) }}W {{ toFixed(room.kwh, 0) }} kWh</b>
     </div>
     <div class="room-elements" v-bind:name="roomName">  
 
@@ -229,11 +229,11 @@
           <td style="text-align: right;">Combustion:</td>
           <td style="width: 65px;"><input type="text" v-model.number="room.qv_comb" @change="update" @focus="focus" /><span class="unit">m3/h</span></td>
           <td style="text-align: right;">Envelope:</td>
-          <td><div class="value">{{ room.envelope_area | toFixed(1) }}</div><span class="unit">m2</span></td>
+          <td><div class="value">{{ toFixed(room.envelope_area, 1) }}</div><span class="unit">m2</span></td>
           <td style="text-align: right;">Room:</td>
-          <td><div class="value" :style="ventilation.room_heat_basis=='room' ? 'font-weight:bold' : ''">{{ room.vent.heat_room | toFixed(0) }}W</div><span class="unit">{{ room.vent.ach_room | toFixed(2) }} ACH<template v-if="room.vent.min_room"> min</template></span></td>
+          <td><div class="value" :style="ventilation.room_heat_basis=='room' ? 'font-weight:bold' : ''">{{ toFixed(room.vent.heat_room, 0) }}W</div><span class="unit">{{ toFixed(room.vent.ach_room, 2) }} ACH<template v-if="room.vent.min_room"> min</template></span></td>
           <td style="text-align: right;">Zone:</td>
-          <td><div class="value" :style="ventilation.room_heat_basis=='zone' ? 'font-weight:bold' : ''">{{ room.vent.heat_zone | toFixed(0) }}W</div><span class="unit">{{ room.vent.ach_zone | toFixed(2) }} ACH<template v-if="room.vent.min_zone"> min</template></span></td>
+          <td><div class="value" :style="ventilation.room_heat_basis=='zone' ? 'font-weight:bold' : ''">{{ toFixed(room.vent.heat_zone, 0) }}W</div><span class="unit">{{ toFixed(room.vent.ach_zone, 2) }} ACH<template v-if="room.vent.min_zone"> min</template></span></td>
         </tr>
       </table>
       <table style="margin-bottom: 5px;">
@@ -248,10 +248,10 @@
           <td style="text-align: right;">Area:</td>
           <td style="width: 65px;"><input type="text" v-model.number="room.area" @change="update" @focus="focus" /><span class="unit">m2</span></td>
           <td style="text-align: right;">Volume:</td>
-          <td><div class="value">{{ room.volume | toFixed(1) }}</div><span class="unit">m3</span></td>
+          <td><div class="value">{{ toFixed(room.volume, 1) }}</div><span class="unit">m3</span></td>
           <td style="text-align: right;"><b>Heat loss:</b></td>
           <td>
-            <div class="value">{{ room.infiltration_heat | toFixed(0) }}</div>
+            <div class="value">{{ toFixed(room.infiltration_heat, 0) }}</div>
             <span class="unit">W</span>
           </td>
         </tr>
@@ -269,7 +269,8 @@
           <th>U-value</th>
           <th>Heat loss</th>
         </tr>
-        <tr v-for="(element,elementIndex) in room.elements" v-if="element!==false">
+        <template v-for="(element,elementIndex) in room.elements">
+        <tr v-if="element!==false">
           <td>E{{ element.id + 1 }}</td>
           <td>
             <select v-model="elements[element.id].type" @change="update" @focus="focus">
@@ -278,30 +279,31 @@
           </td>
           <td>
             <select :value="element.boundary" @change="update_boundary($event,roomName,elementIndex)" @focus="focus">
-              <option v-for="(value,key) in T" v-bind:value="key">{{ key | toUpperCase }}</option>
-              <option v-for="(value,key) in rooms" v-bind:value="key" v-if="roomName!=key">{{ key | toUpperCase }}</option>
+              <option v-for="(value,key) in T" v-bind:value="key">{{ toUpperCase(key) }}</option>
+              <template v-for="(value,key) in rooms"><option v-bind:value="key" v-if="roomName!=key">{{ toUpperCase(key) }}</option></template>
             </select>
           </td>
           <td>
             <select v-model="elements[element.id].subtractfrom" @change="update" @focus="focus">
               <option></option>
-              <option v-for="(sub_element,key) in room.elements" v-if="sub_element!==false && sub_element.id!=element.id" :value="sub_element.id">E{{ sub_element.id + 1 }}</option>
+              <template v-for="(sub_element,key) in room.elements"><option v-if="sub_element!==false && sub_element.id!=element.id" :value="sub_element.id">E{{ sub_element.id + 1 }}</option></template>
             </select>
           </td>
           <td><input type="text" v-model="elements[element.id].orientation" @change="update" @focus="focus"/></td>
           <td><input type="text" v-model.number="elements[element.id].width" @change="update" @focus="focus"/><span class="unit">m</span></td>
           <td><input type="text" v-model.number="elements[element.id].height" @change="update" @focus="focus"/><span class="unit">m</span></td>
-          <td><input type="text" v-bind:value="elements[element.id].A | toFixed(1)" /><span class="unit">m2</span></td>
+          <td><input type="text" v-bind:value="toFixed(elements[element.id].A, 1)" /><span class="unit">m2</span></td>
           <td>
             <div class="value">{{ elements[element.id].uvalue }}</div>
           </td>
           <td>
-            <div class="value">{{ element.heat | toFixed(0) }}</div>
+            <div class="value">{{ toFixed(element.heat, 0) }}</div>
             <span class="unit">W</span>
           </td>             
           <td class="center" @click="delete_element(roomName,elementIndex)"><img src="heatlossjs/glyphicons-17-bin.png" class="icon delete-element" /></td>
 
         </tr>
+        </template>
         <tr>
           <td></td>
           <td>
@@ -313,7 +315,7 @@
       <table style="margin-bottom: 5px;">
         <tr>
           <td>Total room heat loss:</td>
-          <td style="width: 120px;">{{ room.heat | toFixed(0) }}W</td>
+          <td style="width: 120px;">{{ toFixed(room.heat, 0) }}W</td>
         </tr>
       </table>
       
@@ -336,7 +338,7 @@
             </div> 
           </td>
           <td style="width: 120px;">
-            <div class="value">{{ radiator.heat | toFixed(0) }}</div>
+            <div class="value">{{ toFixed(radiator.heat, 0) }}</div>
             <span class="unit">W @ MWT</span>
           </td>
           <td class="center" style="width:20px" @click="delete_radiator(roomName,radiatorIndex)"><img src="heatlossjs/glyphicons-17-bin.png" class="icon delete-radiator" /></td>
@@ -363,7 +365,7 @@
             <span class="unit">W/m2.K</span>
           </td>
           <td style="width: 120px;">
-            <div class="value">{{ ufh.heat | toFixed(0) }}</div>
+            <div class="value">{{ toFixed(ufh.heat, 0) }}</div>
             <span class="unit">W @ MWT</span>
           </td>
           <td class="center" style="width:20px" @click="delete_ufh(roomName,ufhIndex)"><img src="heatlossjs/glyphicons-17-bin.png" class="icon delete-ufh" /></td>
@@ -372,7 +374,7 @@
       <table style="margin-top:10px">
         <tr>
           <td>Combined radiator and UFH output</td>
-          <td v-bind:style="[room.total_heat_output>=(room.heat-1) ? {'background-color':'#aee3a4'} : {'background-color':'#e3a4a4'}]">{{ room.total_heat_output | toFixed(0) }}W</td>
+          <td v-bind:style="[room.total_heat_output>=(room.heat-1) ? {'background-color':'#aee3a4'} : {'background-color':'#e3a4a4'}]">{{ toFixed(room.total_heat_output, 0) }}W</td>
         </tr>
       </table>
     </div>
@@ -384,12 +386,12 @@
     <div class="section-heading"><b><b>House Totals</b></b></div>
     <div class="room-elements">
       <table>
-        <tr><td>Annual space heating demand:</td><td style="width:20%"><div class="value">{{ house.kwh | toFixed(0) }}</div><span class="unit">kWh</span></td></tr>
-        <tr><td>Maximum heat requirement:</td><td><div class="value">{{ house.heatloss | toFixed(0) }}</div><span class="unit">W</span></td></tr>
-        <tr><td>of which ventilation:</td><td><div class="value">{{ house.ventilation_heat | toFixed(0) }}</div><span class="unit">W</span></td></tr>
-        <tr v-if="ventilation_method=='en12831' && ventilation.room_heat_basis=='room'"><td>Building heat load with EN 12831 zone ventilation:</td><td><div class="value">{{ house.building_heatloss | toFixed(0) }}</div><span class="unit">W</span></td></tr>
-        <tr><td>Total radiator & UFH output</td><td><div class="value">{{ house.total_heat_output | toFixed(0) }}</div><span class="unit">W</span></td></tr>
-        <tr><td>Internal heat balance (should be zero)</td><td><div class="value">{{ house.internal_heat_balance | toFixed(0) }}</div><span class="unit">W</span></td></tr>
+        <tr><td>Annual space heating demand:</td><td style="width:20%"><div class="value">{{ toFixed(house.kwh, 0) }}</div><span class="unit">kWh</span></td></tr>
+        <tr><td>Maximum heat requirement:</td><td><div class="value">{{ toFixed(house.heatloss, 0) }}</div><span class="unit">W</span></td></tr>
+        <tr><td>of which ventilation:</td><td><div class="value">{{ toFixed(house.ventilation_heat, 0) }}</div><span class="unit">W</span></td></tr>
+        <tr v-if="ventilation_method=='en12831' && ventilation.room_heat_basis=='room'"><td>Building heat load with EN 12831 zone ventilation:</td><td><div class="value">{{ toFixed(house.building_heatloss, 0) }}</div><span class="unit">W</span></td></tr>
+        <tr><td>Total radiator & UFH output</td><td><div class="value">{{ toFixed(house.total_heat_output, 0) }}</div><span class="unit">W</span></td></tr>
+        <tr><td>Internal heat balance (should be zero)</td><td><div class="value">{{ toFixed(house.internal_heat_balance, 0) }}</div><span class="unit">W</span></td></tr>
 
       </table>
     </div>
@@ -398,16 +400,16 @@
     <div class="room-elements">
       <table>
 
-        <tr><td>Total floor area</td><td style="width:20%"><div class="value">{{ house.total_area | toFixed(1) }}</div><span class="unit">m2</span></td></tr>
-        <tr><td>Total volume</td><td><div class="value">{{ house.total_volume | toFixed(1) }}</div><span class="unit">m3</span></td></tr>
+        <tr><td>Total floor area</td><td style="width:20%"><div class="value">{{ toFixed(house.total_area, 1) }}</div><span class="unit">m2</span></td></tr>
+        <tr><td>Total volume</td><td><div class="value">{{ toFixed(house.total_volume, 1) }}</div><span class="unit">m3</span></td></tr>
         <!-- external boundary area -->
-        <tr><td>Total external boundary area</td><td><div class="value">{{ house.total_external_boundary_area | toFixed(1) }}</div><span class="unit">m2</span></td></tr>
+        <tr><td>Total external boundary area</td><td><div class="value">{{ toFixed(house.total_external_boundary_area, 1) }}</div><span class="unit">m2</span></td></tr>
         <!-- unheated boundary area-->
-        <tr><td>Total unheated boundary area</td><td><div class="value">{{ house.total_unheated_boundary_area | toFixed(1) }}</div><span class="unit">m2</span></td></tr>
+        <tr><td>Total unheated boundary area</td><td><div class="value">{{ toFixed(house.total_unheated_boundary_area, 1) }}</div><span class="unit">m2</span></td></tr>
         <!-- ground boundary area-->
-        <tr><td>Total ground boundary area</td><td><div class="value">{{ house.total_ground_boundary_area | toFixed(1) }}</div><span class="unit">m2</span></td></tr>
+        <tr><td>Total ground boundary area</td><td><div class="value">{{ toFixed(house.total_ground_boundary_area, 1) }}</div><span class="unit">m2</span></td></tr>
         <!-- envelope area-->
-        <tr><td>Total envelope area</td><td><div class="value">{{ house.total_external_area | toFixed(1) }}</div><span class="unit">m2</span></td></tr>
+        <tr><td>Total envelope area</td><td><div class="value">{{ toFixed(house.total_external_area, 1) }}</div><span class="unit">m2</span></td></tr>
       </table>
     </div>
   </div>
