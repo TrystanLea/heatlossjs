@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeatLoss.js floor plan</title>
 <link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=<?php echo $v; ?>" />
-<script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.min.js"></script>
+<script src="misc/vue-2.7.16.min.js"></script>
 </head>
 <body>
 

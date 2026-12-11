@@ -3,8 +3,8 @@
     $example = file_get_contents("files/heatlossjs_midterrace_24Jul1826.json");
 
 ?>
-<script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vue@2"></script>
+<script src="misc/jquery-3.7.1.min.js"></script>
+<script src="misc/vue-2.7.16.min.js"></script>
 
 <style>
   body { font-family:arial; text-align:center; }
