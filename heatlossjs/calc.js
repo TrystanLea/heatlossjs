@@ -1,6 +1,5 @@
 // =========================================
 // HeatLoss.js calculation, operates on the global config object
-// Requires ecodan.js for the EcoDan COP lookup
 // =========================================
 
 function calculate() {
@@ -264,21 +263,83 @@ function calculate() {
         config.house.building_heatloss += config.house.ventilation_heat_zone - config.house.ventilation_heat;
     }
 
-    // Heat pump model
+    // Flow temperature needed for the mean water temperature
     var heatpump_deltaT = config.house.total_heat_output / ((config.heatpump_flow_rate / 60)*4150)
     config.heatpump_flow_temperature = config.heating_MWT + 0.5*heatpump_deltaT;
     
-    if (config.cop_calculation_method==undefined) {
-        config.cop_calculation_method = "ecodan";
+    // Annual performance from the manufacturer's declared SCOP
+    performance_defaults();
+    config.house.scop = scop_performance();
+}
+
+// =========================================
+// Annual performance prediction from the manufacturer's SCOP
+// =========================================
+// SCOP declared to MCS for the Vaillant aroTHERM plus (EN 14825, average climate) at flow
+// temperatures of 35 to 55 C in 1 C steps, by nominal size in kW.
+// Source: MCS product directory, via the heatpumpmonitor.org performance analysis.
+var AROTHERM_SCOP = [
+    { kw: 3.5, scop: [4.41,4.34,4.26,4.18,4.11,4.03,3.95,3.88,3.80,3.72,3.65,3.59,3.54,3.48,3.43,3.37,3.32,3.27,3.21,3.16,3.10] },
+    { kw: 5,   scop: [4.48,4.41,4.34,4.27,4.20,4.13,4.05,3.98,3.91,3.84,3.77,3.70,3.63,3.56,3.48,3.41,3.34,3.27,3.20,3.13,3.06] },
+    { kw: 7,   scop: [4.36,4.32,4.27,4.23,4.18,4.13,4.09,4.04,4.00,3.95,3.91,3.85,3.80,3.75,3.70,3.65,3.60,3.54,3.49,3.44,3.39] },
+    { kw: 10,  scop: [5.03,4.94,4.85,4.76,4.67,4.58,4.49,4.40,4.31,4.22,4.13,4.07,4.02,3.96,3.91,3.85,3.80,3.74,3.69,3.63,3.58] },
+    { kw: 12,  scop: [4.88,4.81,4.75,4.68,4.61,4.55,4.48,4.41,4.35,4.28,4.21,4.15,4.10,4.04,3.98,3.92,3.86,3.80,3.74,3.69,3.63] }
+];
+var AROTHERM_SCOP_MIN_FLOW = 35;
+
+// Fills in missing settings on cfg (default: the global config), as ventilation_defaults
+function performance_defaults(cfg) {
+    if (cfg==undefined) cfg = config;
+    if (cfg.heatpump_size==undefined) cfg.heatpump_size = "auto";  // nominal kW, or "auto": smallest that covers the heat loss
+    if (cfg.hot_water_kwh==undefined) cfg.hot_water_kwh = "";      // kWh/yr of heat, blank: estimated from the floor area
+    if (cfg.hot_water_temperature==undefined) cfg.hot_water_temperature = 50; // cylinder target, C
+}
+
+// SCOP at a flow temperature. Below 35 C the 35 C value is used, above 55 C none is declared: null
+function arotherm_scop_at(scop, flow) {
+    var x = Math.max(flow - AROTHERM_SCOP_MIN_FLOW, 0);
+    if (!(x<=scop.length-1)) return null;
+    var i = Math.min(Math.floor(x), scop.length-2);
+    return scop[i] + (scop[i+1]-scop[i]) * (x-i);
+}
+
+// Hot water heat demand, kWh/yr: SAP occupancy and volume (25 l/person + 36 l a day, raised 37 K)
+// plus 1.5 kWh a day of cylinder standing loss
+function estimate_hot_water_kwh(floor_area) {
+    if (!(floor_area>0)) return 0;
+    var a = Math.max(floor_area - 13.9, 0);
+    var occupancy = 1 + 1.76 * (1 - Math.exp(-0.000349*a*a)) + 0.0013*a;
+    return 365 * ((25*occupancy + 36) * 4.18 * 37 / 3600 + 1.5);
+}
+
+// Same method as the manufacturer SCOP estimate on heatpumpmonitor.org: space heating at the
+// SCOP for the design flow temperature, hot water at the SCOP for the cylinder target + 5 K,
+// weighted by the annual heat
+function scop_performance() {
+    var load_kw = config.house.building_heatloss * 0.001;
+
+    var unit = null;
+    for (var i in AROTHERM_SCOP) {
+        var u = AROTHERM_SCOP[i];
+        if (config.heatpump_size=="auto" ? u.kw>=load_kw : u.kw==1*config.heatpump_size) { unit = u; break; }
     }
-    
-    if (config.cop_calculation_method=="carnot") {
-        config.heatpump_COP = 0.5 * (config.heatpump_flow_temperature+2+273) / ((config.heatpump_flow_temperature+2+273)-(config.T.external-6+273));
-    } else {
-        if (config.heatpump_capacity==undefined) config.heatpump_capacity = 5.0;
-        config.heatpump_COP = get_ecodan_cop(config.heatpump_flow_temperature,config.T.external,(config.house.total_heat_output*0.001)/config.heatpump_capacity);
-    }
-    config.heatpump_elec = config.house.total_heat_output / config.heatpump_COP 
+    if (unit==null) unit = AROTHERM_SCOP[AROTHERM_SCOP.length-1];
+
+    var r = {
+        kw: unit.kw,
+        undersized: unit.kw<load_kw,
+        space_scop: arotherm_scop_at(unit.scop, config.heatpump_flow_temperature),
+        water_scop: arotherm_scop_at(unit.scop, 1*config.hot_water_temperature + 5),
+        space_kwh: Math.max(config.house.kwh, 0),
+        water_estimated: config.hot_water_kwh===""
+    };
+    r.water_kwh = r.water_estimated ? estimate_hot_water_kwh(config.house.total_area) : Math.max(1*config.hot_water_kwh || 0, 0);
+    r.space_elec = r.space_scop===null ? null : r.space_kwh / r.space_scop;
+    r.water_elec = r.water_kwh==0 ? 0 : (r.water_scop===null ? null : r.water_kwh / r.water_scop);
+
+    r.elec_kwh = r.space_elec===null || r.water_elec===null ? null : r.space_elec + r.water_elec;
+    r.spf = r.elec_kwh>0 ? (r.space_kwh + r.water_kwh) / r.elec_kwh : null;
+    return r;
 }
 
 // =========================================

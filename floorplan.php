@@ -1,4 +1,4 @@
-<?php $v = 22; ?>
+<?php $v = 23; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -751,24 +751,37 @@
             <div class="fp-unit"><input type="number" step="0.5" v-model.number="plan.heatpump_flow_rate" @change="commit"><span>L/min</span></div>
           </div>
           <div class="fp-field">
-            <label>COP calculation</label>
-            <select v-model="plan.cop_calculation_method" @change="commit">
-              <option value="carnot">Carnot COP equation</option>
-              <option value="ecodan">EcoDan lookup table</option>
+            <label>Vaillant aroTHERM plus</label>
+            <select v-model="plan.heatpump_size" @change="commit">
+              <option value="auto">Auto, {{ calc.house.scop.kw }} kW</option>
+              <option v-for="u in arotherm_sizes" :value="u">{{ u }} kW</option>
             </select>
           </div>
-          <div class="fp-field" v-if="plan.cop_calculation_method=='ecodan'">
-            <label>Heat pump capacity</label>
-            <div class="fp-unit"><input type="number" step="0.5" v-model.number="plan.heatpump_capacity" @change="commit"><span>kW</span></div>
+          <div class="fp-field">
+            <label>Hot water target</label>
+            <div class="fp-unit"><input type="number" step="1" v-model.number="plan.hot_water_temperature" @change="commit"><span>°C</span></div>
+          </div>
+          <div class="fp-field">
+            <label>Hot water demand</label>
+            <div class="fp-unit"><input type="number" step="100" min="0" v-model.number="plan.hot_water_kwh" :placeholder="calc.house.scop.water_estimated ? Math.round(calc.house.scop.water_kwh) : ''" @change="commit"><span>kWh/yr</span></div>
           </div>
         </div>
-        <table class="fp-table" v-if="has_radiators">
-          <tr><td>Emitter output at MWT</td><td class="num">{{ fmt(calc.house.total_heat_output) }} W</td></tr>
-          <tr><td>Flow temperature</td><td class="num">{{ fmt(calc.heatpump_flow_temperature,1) }} °C</td></tr>
-          <tr><td>COP</td><td class="num">{{ fmt(calc.heatpump_COP,2) }}</td></tr>
-          <tr><td>Electric input</td><td class="num">{{ fmt(calc.heatpump_elec) }} W</td></tr>
-        </table>
-        <p class="fp-muted" v-else>Add radiators or underfloor heating to rooms to see emitter output and heat pump COP.</p>
+        <template v-if="has_radiators">
+          <table class="fp-table">
+            <tr><td>Emitter output at MWT</td><td class="num">{{ fmt(calc.house.total_heat_output) }} W</td></tr>
+            <tr><td>Flow temperature</td><td class="num">{{ fmt(calc.heatpump_flow_temperature,1) }} °C</td></tr>
+          </table>
+          <table class="fp-table" style="margin-top:10px">
+            <tr><th>Annual performance</th><th class="num">Heat kWh</th><th class="num">SCOP</th><th class="num">Elec kWh</th></tr>
+            <tr><td>Space heating</td><td class="num">{{ fmt(calc.house.scop.space_kwh) }}</td><td class="num">{{ calc.house.scop.space_scop===null ? '-' : fmt(calc.house.scop.space_scop,2) }}</td><td class="num">{{ calc.house.scop.space_elec===null ? '-' : fmt(calc.house.scop.space_elec) }}</td></tr>
+            <tr><td>Hot water</td><td class="num">{{ fmt(calc.house.scop.water_kwh) }}</td><td class="num">{{ calc.house.scop.water_scop===null ? '-' : fmt(calc.house.scop.water_scop,2) }}</td><td class="num">{{ calc.house.scop.water_elec===null ? '-' : fmt(calc.house.scop.water_elec) }}</td></tr>
+            <tr><td><b>Combined (SPF)</b></td><td class="num"><b>{{ fmt(calc.house.scop.space_kwh+calc.house.scop.water_kwh) }}</b></td><td class="num"><b>{{ calc.house.scop.spf===null ? '-' : fmt(calc.house.scop.spf,2) }}</b></td><td class="num"><b>{{ calc.house.scop.elec_kwh===null ? '-' : fmt(calc.house.scop.elec_kwh) }}</b></td></tr>
+          </table>
+          <p class="fp-warn" v-if="calc.house.scop.undersized">The {{ calc.house.scop.kw }} kW unit is smaller than the building heat loss.</p>
+          <p class="fp-warn" v-if="calc.house.scop.space_scop===null || calc.house.scop.water_scop===null">No SCOP is declared above 55°C flow (a 50°C hot water target).</p>
+          <p class="fp-muted">Vaillant's SCOP as declared to MCS (average climate), at the flow temperature for space heating and the hot water target + 5 K. Blank hot water demand is estimated from floor area.</p>
+        </template>
+        <p class="fp-muted" v-else>Add radiators or underfloor heating to rooms to see emitter output and heat pump performance.</p>
       </div>
     </aside>
   </div>
@@ -781,7 +794,6 @@
 </div>
 </script>
 
-<script type="text/javascript" src="heatlossjs/ecodan.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="heatlossjs/calc.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan_model.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan.js?v=<?php echo $v; ?>"></script>

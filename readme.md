@@ -13,7 +13,6 @@ Create html page, load heatloss.js tool with the following:
     <script type="text/javascript" src="files/bothylab_data.js"></script>
     <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
     <div id="heatloss"></div>
-    <script type="text/javascript" src="heatlossjs/ecodan.js"></script>
     <script type="text/javascript" src="heatlossjs/calc.js"></script>
     <script type="text/javascript" src="heatlossjs/model.js"></script>
     

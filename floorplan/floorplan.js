@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 2, ecodan.js, calc.js, floorplan_model.js
+// Requires: vue 3, calc.js, floorplan_model.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -311,6 +311,9 @@ var app = Vue.createApp({
         },
         heated_rooms: function() {
             return this.plan.rooms.filter(function(r){ return r.heated; });
+        },
+        arotherm_sizes: function() {
+            return AROTHERM_SCOP.map(function(u) { return u.kw; });
         },
         has_radiators: function() {
             return this.plan.rooms.some(function(r){ return r.radiators.length || r.ufh.length; });
@@ -1920,7 +1923,7 @@ var app = Vue.createApp({
                 }
                 var plan = c.floorplan;
                 // Settings and radiators may have been edited in the table view since
-                ['project_name','degreedays','heating_MWT','heatpump_flow_rate','heatpump_capacity','cop_calculation_method','ventilation_method','ventilation','T','element_type'].forEach(function(k) {
+                ['project_name','degreedays','heating_MWT','heatpump_flow_rate','heatpump_size','hot_water_kwh','hot_water_temperature','ventilation_method','ventilation','T','element_type'].forEach(function(k) {
                     if (c[k]!==undefined) plan[k] = c[k];
                 });
                 normalize_plan(plan);

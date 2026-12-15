@@ -83,25 +83,43 @@
             <td>{{ toFixed(heatpump_flow_temperature, 1) }} <span class="unit">C</span></td>
           </tr>
           <tr>
-            <td>COP Calculation</td>
+            <td>Vaillant aroTHERM plus size</td>
             <td>
-              <select v-model="cop_calculation_method" @change="update" @focus="focus">
-                <option value="carnot">Carnot COP equation</option>
-                <option value="ecodan">EcoDan lookup table interpolation</option>
+              <select v-model="heatpump_size" @change="update" @focus="focus">
+                <option value="auto">Auto, {{ house.scop.kw }} kW</option>
+                <option v-for="u in arotherm_sizes()" :value="u">{{ u }} kW</option>
               </select>
+              <span v-if="house.scop.undersized"> Smaller than the building heat loss</span>
             </td>
           </tr>
-          <tr v-if="cop_calculation_method=='ecodan'">
-            <td>Heat pump capacity (kW heat)</td>
-            <td><input style="width: 60px" type="text" v-model.number="heatpump_capacity" @change="update" @focus="focus" /><span class="unit">kW</span></td>
+          <tr>
+            <td>Hot water target temperature</td>
+            <td><input style="width: 60px" type="text" v-model.number="hot_water_temperature" @change="update" @focus="focus" /><span class="unit">C</span></td>
           </tr>
           <tr>
-            <td>COP</td>
-            <td>{{ toFixed(heatpump_COP, 2) }}</td>
+            <td>Hot water demand (blank: estimated from floor area)</td>
+            <td><input style="width: 60px" type="text" v-model.number="hot_water_kwh" :placeholder="house.scop.water_estimated ? toFixed(house.scop.water_kwh, 0) : ''" @change="update" @focus="focus" /><span class="unit">kWh/yr</span></td>
+          </tr>
+        </table>
+        <table>
+          <tr><th>Annual performance, manufacturer SCOP</th><th>Heat</th><th>SCOP</th><th>Electric</th></tr>
+          <tr>
+            <td>Space heating at {{ toFixed(heatpump_flow_temperature, 1) }} <span class="unit">C</span></td>
+            <td>{{ toFixed(house.scop.space_kwh, 0) }} <span class="unit">kWh</span></td>
+            <td>{{ house.scop.space_scop===null ? '-' : toFixed(house.scop.space_scop, 2) }}</td>
+            <td>{{ house.scop.space_elec===null ? '-' : toFixed(house.scop.space_elec, 0) }} <span class="unit">kWh</span></td>
           </tr>
           <tr>
-            <td>Electric input</td>
-            <td>{{ toFixed(heatpump_elec, 0) }} <span class="unit">W</span></td>
+            <td>Hot water at target + 5K</td>
+            <td>{{ toFixed(house.scop.water_kwh, 0) }} <span class="unit">kWh</span></td>
+            <td>{{ house.scop.water_scop===null ? '-' : toFixed(house.scop.water_scop, 2) }}</td>
+            <td>{{ house.scop.water_elec===null ? '-' : toFixed(house.scop.water_elec, 0) }} <span class="unit">kWh</span></td>
+          </tr>
+          <tr>
+            <td><b>Combined (SPF)</b></td>
+            <td><b>{{ toFixed(house.scop.space_kwh+house.scop.water_kwh, 0) }}</b> <span class="unit">kWh</span></td>
+            <td><b>{{ house.scop.spf===null ? '-' : toFixed(house.scop.spf, 2) }}</b></td>
+            <td><b>{{ house.scop.elec_kwh===null ? '-' : toFixed(house.scop.elec_kwh, 0) }}</b> <span class="unit">kWh</span></td>
           </tr>
         </table> 
     </div>

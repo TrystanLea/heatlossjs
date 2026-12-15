@@ -295,6 +295,10 @@ function load_app() {
                 config.solver_running = false;
             },
 
+            arotherm_sizes: function() {
+                return AROTHERM_SCOP.map(function(u) { return u.kw; });
+            },
+
             // Formatting, used in the template
             toFixed: function(val,dp) {
                 if (isNaN(val)) {

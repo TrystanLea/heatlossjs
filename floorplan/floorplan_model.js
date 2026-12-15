@@ -448,8 +448,9 @@ var floorplan_model = (function () {
             degreedays: plan.degreedays,
             heating_MWT: plan.heating_MWT,
             heatpump_flow_rate: plan.heatpump_flow_rate,
-            heatpump_capacity: plan.heatpump_capacity,
-            cop_calculation_method: plan.cop_calculation_method,
+            heatpump_size: plan.heatpump_size,
+            hot_water_kwh: plan.hot_water_kwh,
+            hot_water_temperature: plan.hot_water_temperature,
             ventilation_method: plan.ventilation_method,
             ventilation: plan.ventilation ? clone(plan.ventilation) : undefined,
             T: clone(plan.T),
@@ -862,8 +863,9 @@ var floorplan_model = (function () {
             degreedays: 2228,
             heating_MWT: 40,
             heatpump_flow_rate: 10,
-            heatpump_capacity: 5,
-            cop_calculation_method: "ecodan",
+            heatpump_size: "auto",
+            hot_water_kwh: "",
+            hot_water_temperature: 50,
             T: { external: -3, ground: 10, unheated: 10, neighbour: 10 },
             element_type: {
                 "Wall:External": { uvalue: 0.3 },
@@ -934,7 +936,6 @@ var floorplan_model = (function () {
         plan.degreedays = 1750;
         plan.heating_MWT = 35.3;
         plan.heatpump_flow_rate = 12;
-        plan.heatpump_capacity = 5;
         plan.T = { external: -1.4, ground: 10.6, unheated: 18, neighbour: 18 };
         plan.element_type = {
             "Floor:Ground": { uvalue: 0.9 },

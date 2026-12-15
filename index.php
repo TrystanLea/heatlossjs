@@ -1,5 +1,5 @@
 <?php 
-    $v = 317;
+    $v = 318;
     $example = file_get_contents("files/heatlossjs_midterrace_24Jul1826.json");
 
 ?>
@@ -51,7 +51,6 @@ if (window.location.search.indexOf("load=floorplan")!=-1) {
 }
 </script>
 
-<script type="text/javascript" src="heatlossjs/ecodan.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="heatlossjs/calc.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="heatlossjs/model.js?v=<?php echo $v; ?>"></script>
 
