@@ -12,45 +12,117 @@ const HPMON = "https://heatpumpmonitor.org/";
 const CACHE_SECONDS = 43200;   // the stats and measurements are updated nightly
 const MIN_DAYS = 330;
 const MAX_IDS = 40;
+const MAX_BYTES = 5000000;     // per response, about 10 times the largest
+const FETCH_SECONDS = 20;      // for all the requests of one page load
+const RETRY_SECONDS = 60;      // leave the site alone for this long after it could not be reached
+const DETAIL_SLOTS = 4;        // page loads that can fetch system details at the same time
 
 header("Content-Type: application/json");
+header("X-Content-Type-Options: nosniff");
 
-function fail($message) {
-    http_response_code(502);
+// Always answer with JSON, the details of a fault go to the server's error log
+set_exception_handler(function($e) {
+    error_log("similar_systems.php: ".$e->getMessage()." on line ".$e->getLine());
+    fail("The similar systems search is not working on this server", 500);
+});
+
+function fail($message, $code = 502) {
+    http_response_code($code);
     echo json_encode(array("error" => $message));
     exit;
 }
 
+// Cache folder, or null if there is none to be trusted: the temp folder can be shared, so a
+// folder there that belongs to another user is not used
+function cache_dir() {
+    static $dir = false;
+    if ($dir !== false) return $dir;
+    $path = sys_get_temp_dir()."/heatlossjs_hpmon_".md5(__DIR__);
+    if (!is_dir($path)) @mkdir($path, 0700);
+    $dir = null;
+    if (is_dir($path) && !is_link($path) && is_writable($path)) {
+        // a new file belongs to the user this runs as
+        $test = @tempnam($path, "t");
+        if ($test) {
+            if (fileowner($test) === fileowner($path)) $dir = $path;
+            unlink($test);
+        }
+    }
+    if (!$dir) error_log("similar_systems.php: no cache, can't use $path");
+    return $dir;
+}
+
 function cache_file($name) {
-    $dir = sys_get_temp_dir()."/heatlossjs_hpmon_".md5(__DIR__);
-    if (!is_dir($dir)) @mkdir($dir, 0700);
-    return "$dir/$name.json";
+    return cache_dir() ? cache_dir()."/$name.json" : null;
 }
 
 // Cached data, or null. $any_age: also when out of date, for when the site can't be reached
 function cache_read($name, $any_age = false) {
     $file = cache_file($name);
-    if (!is_file($file)) return null;
+    if (!$file || !is_file($file)) return null;
     if (!$any_age && time()-filemtime($file) > CACHE_SECONDS) return null;
     return json_decode(file_get_contents($file), true);
 }
 
 function cache_write($name, $data) {
     $file = cache_file($name);
+    if (!$file) return;
     $tmp = $file.".".getmypid();
     if (@file_put_contents($tmp, json_encode($data)) !== false) @rename($tmp, $file);
 }
 
-// Fetch several paths at once: { key: decoded json or null }
+// Whether this page load may fetch: not if $slots others are, so that a slow site can't tie up
+// the server. The lock is held until the end of the page load.
+function fetch_slot($name, $slots) {
+    static $held = array();
+    if (!cache_dir()) return true;
+    for ($i=0; $i<$slots; $i++) {
+        $lock = @fopen(cache_dir()."/$name$i.lock", "c");
+        if ($lock && flock($lock, LOCK_EX | LOCK_NB)) {
+            $held[] = $lock;
+            return true;
+        }
+    }
+    return false;
+}
+
+function failed_recently() {
+    $file = cache_file("failed");
+    return $file && is_file($file) && time()-filemtime($file) < RETRY_SECONDS;
+}
+
+// Fetch several paths: { key: decoded json or null }
 function fetch_all($paths) {
+    $bodies = function_exists('curl_multi_init') ? fetch_curl($paths) : fetch_streams($paths);
+    $out = array();
+    $reached = false;
+    foreach ($paths as $key => $path) {
+        $data = isset($bodies[$key]) ? json_decode($bodies[$key], true) : null;
+        $out[$key] = is_array($data) ? $data : null;
+        if ($out[$key] !== null) $reached = true;
+    }
+    if (!$reached) cache_write("failed", 1);
+    return $out;
+}
+
+// All at once: { key: body }, without those that failed
+function fetch_curl($paths) {
     $multi = curl_multi_init();
     curl_multi_setopt($multi, CURLMOPT_MAX_HOST_CONNECTIONS, 6);
     $handles = array();
+    $bodies = array();
     foreach ($paths as $key => $path) {
+        $bodies[$key] = "";
         $ch = curl_init(HPMON.$path);
         curl_setopt_array($ch, array(
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_ENCODING => "", CURLOPT_USERAGENT => "heatlossjs",
-            CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 40
+            CURLOPT_ENCODING => "", CURLOPT_USERAGENT => "heatlossjs",
+            CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => FETCH_SECONDS,
+            // counts the size after decompression, returning less than was given ends the transfer
+            CURLOPT_WRITEFUNCTION => function($ch, $data) use (&$bodies, $key) {
+                if (strlen($bodies[$key])+strlen($data) > MAX_BYTES) return 0;
+                $bodies[$key] .= $data;
+                return strlen($data);
+            }
         ));
         curl_multi_add_handle($multi, $ch);
         $handles[$key] = $ch;
@@ -60,14 +132,38 @@ function fetch_all($paths) {
         if ($running) curl_multi_select($multi, 1);
     } while ($running && $status == CURLM_OK);
 
-    $out = array();
     foreach ($handles as $key => $ch) {
-        $ok = curl_getinfo($ch, CURLINFO_HTTP_CODE) == 200;
-        $data = $ok ? json_decode(curl_multi_getcontent($ch), true) : null;
-        $out[$key] = is_array($data) ? $data : null;
+        if (curl_getinfo($ch, CURLINFO_HTTP_CODE) != 200) unset($bodies[$key]);
         curl_multi_remove_handle($multi, $ch);
     }
-    return $out;
+    return $bodies;
+}
+
+// One after the other, for servers without the curl extension
+function fetch_streams($paths) {
+    if (!ini_get('allow_url_fopen') || !extension_loaded('openssl')) {
+        throw new Exception("needs the PHP curl extension, or openssl with allow_url_fopen on");
+    }
+    $bodies = array();
+    $end = microtime(true)+FETCH_SECONDS;
+    foreach ($paths as $key => $path) {
+        $left = $end-microtime(true);
+        if ($left <= 0) break;
+        $context = stream_context_create(array('http' => array(
+            'timeout' => min(10, $left), 'user_agent' => "heatlossjs", 'follow_location' => 0
+        )));
+        $f = @fopen(HPMON.$path, "r", false, $context);   // false unless the status is 200
+        if (!$f) continue;
+        $body = "";
+        while (!feof($f) && strlen($body) <= MAX_BYTES && microtime(true) < $end) {
+            $data = fread($f, 65536);
+            if ($data === false || $data === "") break;
+            $body .= $data;
+        }
+        if (feof($f) && strlen($body) <= MAX_BYTES) $bodies[$key] = $body;
+        fclose($f);
+    }
+    return $bodies;
 }
 
 function number($row, $key) {
@@ -96,13 +192,23 @@ function system_list() {
     $cached = cache_read("list");
     if ($cached) return $cached;
 
+    // out of date is better than nothing
+    $old = cache_read("list", true);
+    if (failed_recently()) {
+        if ($old) return $old;
+        fail("Could not load the systems from heatpumpmonitor.org, try again in a minute");
+    }
+    if (!fetch_slot("list", 1)) {
+        if ($old) return $old;
+        fail("The systems are being loaded, try again in a few seconds", 503);
+    }
+
     $r = fetch_all(array(
         'systems' => "system/list/public.json",
         'stats' => "system/stats/last365",
         'measurements' => "measurement/list.json"
     ));
     if (!$r['systems'] || !$r['stats'] || !$r['measurements']) {
-        $old = cache_read("list", true);
         if ($old) return $old;
         fail("Could not load the systems from heatpumpmonitor.org");
     }
@@ -145,7 +251,13 @@ function system_details($ids) {
         if ($cached) $out[$id] = $cached;
         else $paths[$id] = "measurement/system.json?id=$id";
     }
-    foreach ($paths ? fetch_all($paths) : array() as $id => $m) {
+    if ($paths && !failed_recently()) {
+        if (!fetch_slot("details", DETAIL_SLOTS)) fail("The server is busy, try again in a few seconds", 503);
+        $fetched = fetch_all($paths);
+    } else {
+        $fetched = array_fill_keys(array_keys($paths), null);
+    }
+    foreach ($fetched as $id => $m) {
         if ($m === null) {
             $old = cache_read("system_$id", true);
             if ($old) $out[$id] = $old;
@@ -162,9 +274,9 @@ function system_details($ids) {
 
 $list = system_list();
 
-if (isset($_GET['ids'])) {
+if (isset($_GET['ids']) && is_string($_GET['ids'])) {
     // Only systems on the list can be asked for
-    $ids = array_intersect(array_map('intval', explode(",", (string) $_GET['ids'])), array_column($list, 'id'));
+    $ids = array_intersect(array_map('intval', explode(",", $_GET['ids'])), array_column($list, 'id'));
     echo json_encode((object) system_details(array_slice(array_unique($ids), 0, MAX_IDS)));
 } else {
     echo json_encode($list);

@@ -87,7 +87,9 @@ var similar_systems = (function() {
 
     function get(url) {
         return fetch(url).then(function(r) {
-            return r.json().then(function(data) {
+            return r.json().catch(function() {
+                throw new Error("The server could not run the search (status "+r.status+")");
+            }).then(function(data) {
                 if (!r.ok) throw new Error(data.error || "Request failed");
                 return data;
             });
