@@ -605,6 +605,21 @@ var app = Vue.createApp({
             var out = rc && rc.radiators[i] ? " · "+this.fmt(rc.radiators[i].heat)+" W" : "";
             return rad.name+out;
         },
+        // Type and size written along the room side of a radiator, left out when zoomed out too far to read
+        radiator_label: function(r) {
+            if (this.view.scale<30) return null;
+            var text = M.radiator_spec(r.rad.name);
+            if (!text) return null;
+            var q = r.rect;   // q[0],q[1] on the wall side, q[2],q[3] on the room side
+            var nx = q[3][0]-q[0][0], ny = q[3][1]-q[0][1], n = Math.sqrt(nx*nx+ny*ny);
+            var off = 9/this.view.scale;
+            var x = (q[2][0]+q[3][0])/2 + nx/n*off, y = (q[2][1]+q[3][1])/2 + ny/n*off;
+            // along the wall, turned to read left to right or bottom to top
+            var angle = Math.atan2(q[1][1]-q[0][1], q[1][0]-q[0][0])*180/Math.PI;
+            if (angle>=89.9) angle -= 180;
+            if (angle<-90.1) angle += 180;
+            return { text: text, transform: "translate("+this.sx(x)+","+this.sy(y)+") rotate("+angle+")" };
+        },
         // Where a radiator of the given length would go: against the nearest wall of the heated room under p
         radiator_position: function(p, length) {
             var tol = 20/this.view.scale, best = null;

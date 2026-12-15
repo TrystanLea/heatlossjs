@@ -1,4 +1,4 @@
-<?php $v = 23; ?>
+<?php $v = 24; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -90,6 +90,7 @@
           <polygon v-for="r in level_radiators" :key="'rad'+r.rad.id" :points="poly(r.rect)"
             :class="['radiator', {selected: selected_radiator && selected_radiator.rad===r.rad}]"><title>{{ radiator_title(r.room, r.rad, r.index) }}</title></polygon>
           <polygon v-if="rad_ghost && radiator_rect(rad_ghost.room, rad_ghost.rad)" :points="poly(radiator_rect(rad_ghost.room, rad_ghost.rad))" class="radiator radiator-ghost"/>
+          <template v-for="r in level_radiators" :key="'rl'+r.rad.id"><text v-if="radiator_label(r)" class="radiator-label" :transform="radiator_label(r).transform">{{ radiator_label(r).text }}</text></template>
 
           <polygon v-if="selected_room && selected_room.level==level.id" :points="poly(selected_room.points)" class="room-selected"/>
           <line v-if="selected_wall" :x1="sx(selected_wall.x1)" :y1="sy(selected_wall.y1)" :x2="sx(selected_wall.x2)" :y2="sy(selected_wall.y2)" class="wall-selected"/>

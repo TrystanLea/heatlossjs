@@ -205,6 +205,7 @@ kbd {
 .opening-ghost { opacity: 0.5; }
 .radiator { fill: var(--radiator); stroke: #fff; stroke-width: 1; }
 .radiator.selected { stroke: var(--accent); stroke-width: 2.5; }
+.radiator-label { font-size: 10px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--radiator); paint-order: stroke; stroke: rgba(255,255,255,0.8); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
 .radiator-ghost { opacity: 0.5; pointer-events: none; }
 .fp-place { margin-right: 4px; }
 .vertex-hover { fill: rgba(255,255,255,0.9); stroke: var(--accent); stroke-width: 2.5; pointer-events: none; }

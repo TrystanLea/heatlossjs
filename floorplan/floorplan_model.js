@@ -403,6 +403,18 @@ var floorplan_model = (function () {
         return m ? 1*m[1]/1000 : 1.0;
     }
 
+    // Short type and size from a radiator name: "Type 22 (K2) 1200x600" gives "K2 1200x600".
+    // Only the size if the name does not give the type, the whole name if it has no size
+    function radiator_spec(name) {
+        name = (name||"").trim();
+        var size = /(\d{3,4})\s*[x\u00d7]\s*(\d{3,4})/i.exec(name);
+        if (!size) return name;
+        var type = /\b(K[123]|P\+|P1)(?![\w+])/i.exec(name);
+        var number = /\b(?:type|t)\s*(11|21|22|33)\b/i.exec(name);
+        var t = type ? type[1].toUpperCase() : (number ? { 11: "K1", 21: "P+", 22: "K2", 33: "K3" }[number[1]] : "");
+        return (t ? t+" " : "")+size[1]+"x"+size[2];
+    }
+
     // The edge of a room a placed radiator sits against, and where along it
     function radiator_edge(room, rad) {
         if (!rad.place) return null;
@@ -1079,6 +1091,7 @@ var floorplan_model = (function () {
         edge_thickness: edge_thickness,
         radiator_config: radiator_config,
         radiator_length: radiator_length,
+        radiator_spec: radiator_spec,
         radiator_edge: radiator_edge,
         remap_edge_props: remap_edge_props,
         openings_on_room: openings_on_room,
