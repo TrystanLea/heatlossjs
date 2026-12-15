@@ -1,4 +1,4 @@
-<?php $v = 24; ?>
+<?php $v = 25; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -783,6 +783,42 @@
           <p class="fp-muted">Vaillant's SCOP as declared to MCS (average climate), at the flow temperature for space heating and the hot water target + 5 K. Blank hot water demand is estimated from floor area.</p>
         </template>
         <p class="fp-muted" v-else>Add radiators or underfloor heating to rooms to see emitter output and heat pump performance.</p>
+
+        <template v-if="has_radiators">
+          <h4>Similar systems <small class="fp-muted">on heatpumpmonitor.org</small></h4>
+          <p class="fp-muted">Monitored systems measured to need about the same heat and flow temperature at design conditions as this design. MID metered with at least 330 days of data, air source, all pumps metered, no cooling.</p>
+          <div class="fp-similar-tools">
+            <button @click="find_similar" :disabled="similar.loading">{{ similar.loading ? 'Searching…' : (similar.result ? 'Search again' : 'Find similar systems') }}</button>
+            <label><input type="checkbox" v-model="similar.arotherm" @change="similar.result && find_similar()"> aroTHERM plus only</label>
+          </div>
+          <p class="fp-warn" v-if="similar.error">{{ similar.error }}</p>
+          <template v-if="similar.result">
+            <p class="fp-warn" v-if="similar.key!=similar_key">The design has changed since this search.</p>
+            <table class="fp-table fp-similar">
+              <tr><th v-for="c in similar_columns" :key="c.key" :class="{num: c.key!='name' && c.key!='match'}" :aria-sort="similar.sort==c.key ? (similar.desc ? 'descending' : 'ascending') : 'none'"><button @click="sort_similar(c)" :title="c.title" :class="{active: similar.sort==c.key}">{{ c.label }}<span class="fp-sort">{{ similar.sort==c.key ? (similar.desc ? '▼' : '▲') : '' }}</span><template v-if="c.unit"><br>{{ c.unit }}</template></button></th></tr>
+              <tr class="fp-similar-design">
+                <td></td>
+                <td>This design <small class="fp-muted">SCOP estimate</small></td>
+                <td class="num">{{ fmt(similar.result.target.heat_kw,1) }}</td>
+                <td class="num">{{ fmt(similar.result.target.flowT,1) }}</td>
+                <td class="num">{{ similar.result.target.emitter_kw50 ? fmt(similar.result.target.emitter_kw50,1) : '-' }}</td>
+                <td class="num">{{ fmt(similar.result.target.space_kwh) }}</td>
+                <td class="num"><b>{{ similar.spf===null ? '-' : fmt(similar.spf,2) }}</b></td>
+              </tr>
+              <tr v-for="s in similar_sorted" :key="s.id">
+                <td class="fp-muted">{{ s.match }}</td>
+                <td><a :href="'https://heatpumpmonitor.org/system/view?id='+s.id" target="_blank" rel="noopener">{{ s.make }} {{ s.model }}{{ s.hp_kw ? ' '+s.hp_kw+' kW' : '' }}</a><br><small class="fp-muted">{{ s.location }}<template v-if="s.floor_area"> · {{ fmt(s.floor_area) }} m²</template></small></td>
+                <td class="num">{{ fmt(s.heat_kw,1) }}</td>
+                <td class="num">{{ fmt(s.flowT,1) }}</td>
+                <td class="num">{{ s.emitter_kw50 ? fmt(s.emitter_kw50,1) : '-' }}</td>
+                <td class="num">{{ s.space_kwh ? fmt(s.space_kwh) : '-' }}</td>
+                <td class="num"><b>{{ fmt(s.spf,2) }}</b></td>
+              </tr>
+              <tr><td></td><td colspan="5">Median of these {{ similar.result.systems.length }}</td><td class="num"><b>{{ fmt(similar.result.median_spf,2) }}</b></td></tr>
+            </table>
+            <p class="fp-muted">Click a heading to sort. # is how close the match is, 1 the closest, from {{ similar.result.count }} systems. The figures in the columns are measured, from the Measurements card and the last 365 days. Heat pump size and floor area, also used in the match, are from the system form. Measured heat demand is usually below the calculated heat loss, a median of 0.8 times the figure on the form, so the finished system may need a lower flow temperature than the design.</p>
+          </template>
+        </template>
       </div>
     </aside>
   </div>
@@ -797,6 +833,7 @@
 
 <script type="text/javascript" src="heatlossjs/calc.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan_model.js?v=<?php echo $v; ?>"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan.js?v=<?php echo $v; ?>"></script>
 </body>
 </html>

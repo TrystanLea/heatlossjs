@@ -340,6 +340,16 @@ td.short { color: var(--short); }
 .fp-help { padding-left: 18px; line-height: 1.5; }
 .fp-help li { margin-bottom: 8px; }
 
+.fp-similar-tools { display: flex; align-items: center; gap: 14px; margin: 8px 0; font-size: 13px; }
+.fp-similar-tools label { display: flex; align-items: center; gap: 5px; }
+.fp-similar th { vertical-align: bottom; }
+.fp-similar th button { border: none; background: none; padding: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.fp-similar th button:hover, .fp-similar th button.active { background: none; color: var(--accent); }
+.fp-sort { font-size: 8px; margin-left: 2px; }
+.fp-similar a { color: var(--accent); text-decoration: none; }
+.fp-similar a:hover { text-decoration: underline; }
+.fp-similar-design td { background: var(--accent-soft); }
+
 .fp-results-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fp-results-head div { background: var(--bg); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
 .fp-results-head span { font-size: 11px; color: var(--muted); }

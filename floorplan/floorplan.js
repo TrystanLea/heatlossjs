@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 3, calc.js, floorplan_model.js
+// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -113,6 +113,7 @@ var app = Vue.createApp({
         tab: 'details',
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
+        similar: { loading: false, error: null, result: null, arotherm: false, key: "", spf: null, request: 0, sort: "spf", desc: true },
         show_intro: first_visit,
         dim_edit: null,
         history: [],
@@ -124,6 +125,16 @@ var app = Vue.createApp({
         // Side panel: full element list in the room breakdown, and which Building sections are open
         show_all_elements: false,
         sections: { conditions: true, ventilation: true, vent_advanced: false, floors: true, types: true, defaults: false, plan: false },
+        // Similar systems table, desc: first sorted highest first
+        similar_columns: [
+            { key: 'match', label: '#', title: 'How close the match is, 1 is the closest' },
+            { key: 'name', label: 'System', title: 'Heat pump make and model' },
+            { key: 'heat_kw', label: 'Heat', unit: 'kW', title: 'Heat demand at design temperature', desc: true },
+            { key: 'flowT', label: 'Flow', unit: '°C', title: 'Flow temperature at design temperature' },
+            { key: 'emitter_kw50', label: 'Emitters', unit: 'kW ΔT50', title: 'Emitter output at a 50 K mean water to room difference', desc: true },
+            { key: 'space_kwh', label: 'Space', unit: 'kWh', title: 'Annual space heating', desc: true },
+            { key: 'spf', label: 'SPF', title: 'Heat output over electricity used, last 365 days', desc: true }
+        ],
         library: M.library,
         icons: ICONS,
         tools: [
@@ -318,6 +329,23 @@ var app = Vue.createApp({
         has_radiators: function() {
             return this.plan.rooms.some(function(r){ return r.radiators.length || r.ufh.length; });
         },
+        // Similar systems in the chosen order, those without a value last either way
+        similar_sorted: function() {
+            var key = this.similar.sort, dir = this.similar.desc ? -1 : 1;
+            function value(s) { return key=="name" ? (s.make+" "+s.model).toLowerCase() : s[key]; }
+            return this.similar.result.systems.slice().sort(function(a, b) {
+                var x = value(a), y = value(b);
+                var no_x = x===null || x===undefined, no_y = y===null || y===undefined;
+                if (no_x || no_y) return no_x-no_y || a.match-b.match;
+                return (x<y ? -dir : (x>y ? dir : 0)) || a.match-b.match;
+            });
+        },
+        // The design values the similar systems search uses, to tell when they have changed
+        similar_key: function() {
+            if (!this.calc) return "";
+            var t = similar_systems.target(this.calc);
+            return Object.keys(t).map(function(k) { return t[k]===null ? "-" : t[k].toFixed(1); }).join(" ");
+        },
         max_wm2: function() {
             return 100;
         }
@@ -441,6 +469,30 @@ var app = Vue.createApp({
             var self = this;
             clearTimeout(this.calc_timer);
             this.calc_timer = setTimeout(function(){ self.run_calc(); }, 150);
+        },
+        // Sort by a column, or turn the order round if it is already sorted by it
+        sort_similar: function(c) {
+            var s = this.similar;
+            s.desc = s.sort==c.key ? !s.desc : !!c.desc;
+            s.sort = c.key;
+        },
+        find_similar: function() {
+            var s = this.similar, key = this.similar_key, spf = this.calc.house.scop.spf;
+            var request = ++s.request;   // a later search replaces this one
+            s.loading = true;
+            s.error = null;
+            similar_systems.find(this.calc, s.arotherm).then(function(result) {
+                if (request!=s.request) return;
+                s.result = result;
+                s.key = key;
+                s.spf = spf;
+                s.loading = false;
+            }).catch(function(e) {
+                if (request!=s.request) return;
+                s.result = null;
+                s.error = e.message || "Could not load the systems";
+                s.loading = false;
+            });
         },
         run_calc: function() {
             var cfg = M.clone(this.analysis.config);
