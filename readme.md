@@ -36,6 +36,8 @@ Open [floorplan.php](floorplan.php) to draw the building instead of typing in ea
 - Wall orientations come from the north arrow.
 - Heat loss is calculated as you go using the same calculation (heatlossjs/calc.js), and shown as a heat map on the plan.
 
+- *Emitters* lists the radiators and underfloor heating by room. *Auto size radiators* works out the lowest cost set of radiators for a design flow temperature: up to 4 in a room, priced with a fitting cost for each, that fit on the walls clear of doors and low windows. Sizes, outputs and prices can be edited. Windows are taken to have their head 2.1 m above the floor.
+- With EN 12831 ventilation, emitters can be sized on the zone or the room heat losses. Sized on the zone value, *flow temperature uplift* shows how much higher the flow temperature has to be to cover every room's own (higher) heat loss, and which room sets it.
 - *Results > Similar systems* finds monitored systems on [heatpumpmonitor.org](https://heatpumpmonitor.org) that were measured to need about the same heat and flow temperature as the design, with their measured SPF. This needs the PHP server to reach heatpumpmonitor.org (with the PHP curl extension); only system ids are requested, nothing about the design is sent.
 
 Saved files are standard heatlossjs json with the plan stored under a `floorplan` key, so they open in both tools. *Table view* opens the generated calculation in the original table interface.

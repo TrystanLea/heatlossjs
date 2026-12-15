@@ -34,6 +34,7 @@ function normalize_plan(plan) {
     var d = M.default_plan();
     for (var z in d) if (plan[z]===undefined) plan[z] = d[z];
     for (var z in d.defaults) if (plan.defaults[z]===undefined) plan.defaults[z] = d.defaults[z];
+    plan.sizing = Object.assign(auto_sizer.default_settings(), plan.sizing);
     var max_id = 0;
     function track(id) { var n = parseInt(String(id).replace(/\D/g,"")); if (n>max_id) max_id = n; }
     plan.levels.forEach(function(l) { track(l.id); });
@@ -111,6 +112,8 @@ var app = Vue.createApp({
         guides: [],
         calc: null,
         tab: 'details',
+        show_sizer: false,
+        prices_date: auto_sizer.PRICES_DATE,
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
         similar: { loading: false, error: null, result: null, arotherm: false, key: "", spf: null, request: 0, sort: "spf", desc: true },
@@ -346,6 +349,72 @@ var app = Vue.createApp({
             var t = similar_systems.target(this.calc);
             return Object.keys(t).map(function(k) { return t[k]===null ? "-" : t[k].toFixed(1); }).join(" ");
         },
+        // Emitters tab: each heated room with its radiators and underfloor heating
+        emitter_rooms: function() {
+            var self = this, list = [];
+            this.heated_rooms.forEach(function(room) {
+                var rc = self.room_calc(room);
+                if (!rc || !(room.radiators.length || room.ufh.length)) return;
+                function heat(e) { return e ? e.heat : null; }   // not calculated yet just after adding one
+                var emitters = room.radiators.map(function(rad, i) {
+                    return { key: 'r'+i, rad: rad, name: rad.name || "Radiator", heat50k: rad.model=='linear' ? null : rad.heat50k,
+                             heat: heat(rc.radiators[i]), note: M.radiator_edge(room, rad) ? "" : "not on the plan" };
+                }).concat(room.ufh.map(function(u, i) {
+                    return { key: 'u'+i, name: "Underfloor heating", heat50k: null, heat: heat(rc.ufh[i]), note: u.area+" m²" };
+                }));
+                list.push({ room: room, emitters: emitters, output: rc.total_heat_output, heat: rc.heat });
+            });
+            return list;
+        },
+        rooms_without_emitters: function() {
+            var self = this;
+            return this.heated_rooms.filter(function(r) { return !r.radiators.length && !r.ufh.length && self.room_calc(r); });
+        },
+        // How many of each radiator, largest output first
+        radiator_schedule: function() {
+            var by = {};
+            this.emitter_rooms.forEach(function(g) {
+                g.emitters.forEach(function(e) {
+                    if (!e.rad) return;
+                    var key = e.name+"|"+e.heat50k;
+                    if (!by[key]) by[key] = { key: key, name: e.name, heat50k: e.heat50k, count: 0 };
+                    by[key].count++;
+                });
+            });
+            return Object.keys(by).map(function(k) { return by[k]; }).sort(function(a, b) { return b.heat50k-a.heat50k || (a.name<b.name ? -1 : 1); });
+        },
+        // Flow temperature the emitters on the plan need for the zone and the room heat losses
+        emitter_flow: function() {
+            if (!this.calc) return null;
+            JSON.stringify(this.plan);
+            var calc = Vue.toRaw(this.calc), names = this.analysis.names;
+            var rooms = Vue.toRaw(this.plan).rooms.filter(function(r) { return r.heated && calc.rooms[names[r.id]]; });
+            return auto_sizer.required_flow(calc, rooms.map(function(r) {
+                return { id: r.id, name: names[r.id], temperature: 1*r.temperature, radiators: r.radiators, ufh: r.ufh };
+            }), 2*(calc.heatpump_flow_temperature-calc.heating_MWT));
+        },
+        sizing_basis: function() {
+            return this.calc && this.calc.ventilation_method=="en12831" ? this.plan.ventilation.room_heat_basis : "room";
+        },
+        sizing_catalogue: function() {
+            return this.plan.sizing.catalogue || auto_sizer.catalogue();
+        },
+        // Why there can be no schedule with these settings
+        sizing_problem: function() {
+            var s = this.plan.sizing, warmest = 0;
+            if (!(s.flow>0) || !(s.dT>0)) return "Enter a flow temperature and a flow to return difference.";
+            this.heated_rooms.forEach(function(r) { warmest = Math.max(warmest, 1*r.temperature); });
+            if (s.flow-s.dT/2<=warmest) return "The mean water temperature has to be above the warmest room ("+warmest+"°C).";
+            if (!this.sizing_catalogue.some(function(c) { return c.use && c.price>0 && c.heat50k>0; })) return "Tick at least one radiator size that has a price and an output.";
+            return null;
+        },
+        // The proposed radiators, worked out again as the plan or the settings change
+        sizing: function() {
+            if (!this.show_sizer || !this.calc || this.sizing_problem) return null;
+            JSON.stringify(this.plan);
+            var plan = Vue.toRaw(this.plan);
+            return auto_sizer.propose(plan, Vue.toRaw(this.calc), this.analysis.names, plan.sizing, this.sizing_basis);
+        },
         max_wm2: function() {
             return 100;
         }
@@ -469,6 +538,52 @@ var app = Vue.createApp({
             var self = this;
             clearTimeout(this.calc_timer);
             this.calc_timer = setTimeout(function(){ self.run_calc(); }, 150);
+        },
+        open_sizer: function() {
+            var s = this.plan.sizing;
+            if (s.flow===null) {
+                // start from the design as it is
+                s.flow = this.has_radiators ? Math.max(30, Math.min(55, Math.round(this.calc.heatpump_flow_temperature))) : 40;
+                this.commit();
+            }
+            this.show_sizer = true;
+        },
+        set_sizing_room: function(room, include) {
+            this.plan.sizing.rooms[room.id] = include;
+            this.commit();
+        },
+        edit_catalogue: function() {
+            this.plan.sizing.catalogue = auto_sizer.catalogue();
+            this.commit();
+        },
+        reset_catalogue: function() {
+            this.plan.sizing.catalogue = null;
+            this.commit();
+        },
+        // Put the proposed radiators on the plan, with the water temperature and flow rate they were sized for
+        apply_sizing: function() {
+            var plan = this.plan, result = this.sizing;
+            if (!result) return;
+            if (this.sel && this.sel.kind=='radiator') this.sel = null;
+            result.rows.forEach(function(row) {
+                if (!row.included) return;
+                plan.rooms.filter(function(r) { return r.id==row.room.id; })[0].radiators = row.radiators.map(function(rad) {
+                    return Object.assign({ id: "q"+(plan.next_id++) }, M.clone(rad));
+                });
+            });
+            plan.heating_MWT = result.MWT;
+            if (result.flow_rate>0) plan.heatpump_flow_rate = Math.round(result.flow_rate*10)/10;
+            this.show_sizer = false;
+            this.commit();
+        },
+        radiator_list: function(radiators) {
+            var count = {}, order = [];
+            radiators.forEach(function(rad) {
+                var spec = M.radiator_spec(rad.name) || "Radiator";
+                if (!count[spec]) { count[spec] = 0; order.push(spec); }
+                count[spec]++;
+            });
+            return order.map(function(s) { return (count[s]>1 ? count[s]+" × " : "")+s; }).join(" + ") || "no radiators";
         },
         // Sort by a column, or turn the order round if it is already sorted by it
         sort_similar: function(c) {
@@ -1850,6 +1965,10 @@ var app = Vue.createApp({
             this.level_id = r.level;
             this.select({ kind:'room', id:r.id });
         },
+        goto_radiator: function(room, rad) {
+            this.level_id = room.level;
+            this.select({ kind:'radiator', room:room.id, id:rad.id });
+        },
 
         // ------------------------------------------------------------------
         // Building settings
@@ -2026,4 +2145,23 @@ var app = Vue.createApp({
             window.open("index.php?load=floorplan", "_blank");
         }
     }
-}).mount('#floorplan-mount');
+});
+
+// What the individual room heat losses ask of the flow temperature, over the zone heat losses
+// flow: from auto_sizer.required_flow(), design: design flow temperature
+app.component('flow-uplift', {
+    props: ['flow', 'design', 'rooms'],
+    template: '#flow-uplift-template',
+    computed: {
+        uplift: function() { return this.flow.room===null ? null : Math.max(0, this.flow.room-this.design); }
+    },
+    methods: {
+        name: function(id) {
+            var r = this.rooms.filter(function(r) { return r.id==id; })[0];
+            return r ? r.name : "";
+        },
+        temp: function(v) { return v===null ? "over 90" : v.toFixed(1); }
+    }
+});
+
+app.mount('#floorplan-mount');

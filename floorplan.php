@@ -1,4 +1,4 @@
-<?php $v = 25; ?>
+<?php $v = 27; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -205,6 +205,7 @@
       <nav class="fp-tabs">
         <button :class="{active: tab=='details'}" @click="tab='details'">Selection</button>
         <button :class="{active: tab=='building'}" @click="tab='building'">Building</button>
+        <button :class="{active: tab=='emitters'}" @click="tab='emitters'">Emitters</button>
         <button :class="{active: tab=='results'}" @click="tab='results'">Results</button>
       </nav>
 
@@ -690,6 +691,125 @@
         </details>
       </div>
 
+      <!-- ============================== Emitters ============================== -->
+      <div class="fp-panel" v-if="tab=='emitters' && calc">
+        <p class="fp-muted" v-if="!has_radiators">No emitters yet. Use Auto size, place radiators on the plan with the Radiator tool, or select a room to add radiators or underfloor heating.</p>
+        <template v-else>
+          <div class="fp-results-head">
+            <div :title="'Flow temperature that gives the mean water temperature at '+plan.heatpump_flow_rate+' L/min with all emitters at full output'"><span>Design flow temperature</span><b>{{ fmt(calc.heatpump_flow_temperature,1) }}°C</b></div>
+            <div><span>Return temperature at {{ plan.heatpump_flow_rate }} L/min</span><b>{{ fmt(2*calc.heating_MWT-calc.heatpump_flow_temperature,1) }}°C</b></div>
+            <div><span>Output at {{ plan.heating_MWT }}°C mean water temperature</span><b>{{ fmt(calc.house.total_heat_output) }} W</b></div>
+            <div><span>Sum of room heat losses</span><b>{{ fmt(calc.house.heatloss) }} W</b></div>
+          </div>
+        </template>
+
+        <div class="fp-field fp-basis" v-if="calc.ventilation_method=='en12831'" title="Also in Building, Ventilation. The zone value is each room's share of the whole building's heat loss, which is what the heat pump has to supply. The room value is higher: it allows for the most air any one room could see.">
+          <label>Size emitters on</label>
+          <select v-model="plan.ventilation.room_heat_basis" @change="commit">
+            <option value="zone">Zone: each room's share of the building heat loss</option>
+            <option value="room">Room: each room's own highest heat loss</option>
+          </select>
+        </div>
+
+        <flow-uplift v-if="has_radiators && emitter_flow && calc.ventilation_method=='en12831'" :flow="emitter_flow" :design="calc.heatpump_flow_temperature" :rooms="plan.rooms"></flow-uplift>
+
+        <button v-if="!show_sizer" class="primary" @click="open_sizer">Auto size radiators</button>
+        <div v-else class="fp-sizer">
+          <h4>Auto size <button class="fp-sizer-close" @click="show_sizer=false">Close</button></h4>
+          <p class="fp-muted">The lowest cost radiators that meet each room's heat loss and fit on its walls. Nothing on the plan changes until you apply it.</p>
+          <div class="fp-sizer-settings">
+            <div class="fp-field"><label>Design flow temperature</label><div class="fp-unit"><input type="number" step="1" v-model.number="plan.sizing.flow" @change="commit"><span>°C</span></div></div>
+            <div class="fp-field"><label>Flow to return difference</label><div class="fp-unit"><input type="number" step="1" min="1" v-model.number="plan.sizing.dT" @change="commit"><span>K</span></div></div>
+            <div class="fp-field"><label>Extra output</label><div class="fp-unit"><input type="number" step="5" min="0" v-model.number="plan.sizing.margin" @change="commit"><span>%</span></div></div>
+            <div class="fp-field" title="Labour, valves and pipework for each radiator. A higher figure favours one long radiator over two shorter ones. The default is a rough guess, use your own."><label>Fitting cost per radiator</label><div class="fp-unit"><span>£</span><input type="number" step="10" min="0" v-model.number="plan.sizing.fitting" @change="commit"></div></div>
+          </div>
+
+          <details class="fp-subsection">
+            <summary>Radiator sizes and prices <small class="fp-muted">{{ plan.sizing.catalogue ? 'your prices' : prices_date }}</small></summary>
+            <p class="fp-muted">Type 22 (K2) at Toolstation and Screwfix, inc VAT, {{ prices_date }}. Outputs are the lower of the common makes. Check both before ordering.</p>
+            <table class="fp-table fp-catalogue">
+              <tr><th v-if="plan.sizing.catalogue">Use</th><th>Length x height</th><th class="num">W at ΔT50</th><th class="num">£</th></tr>
+              <tr v-for="(c,i) in sizing_catalogue" :key="i">
+                <td v-if="plan.sizing.catalogue"><input type="checkbox" v-model="c.use" @change="commit"></td>
+                <td>{{ c.length }}x{{ c.height }}</td>
+                <td class="num"><input v-if="plan.sizing.catalogue" type="number" v-model.number="c.heat50k" @change="commit"><template v-else>{{ fmt(c.heat50k) }}</template></td>
+                <td class="num"><input v-if="plan.sizing.catalogue" type="number" v-model.number="c.price" @change="commit"><template v-else>{{ fmt(c.price) }}</template></td>
+              </tr>
+            </table>
+            <button v-if="!plan.sizing.catalogue" @click="edit_catalogue">Edit sizes and prices</button>
+            <button v-else @click="reset_catalogue">Back to the standard prices</button>
+          </details>
+
+          <p class="fp-warn" v-if="sizing_problem">{{ sizing_problem }}</p>
+          <template v-if="sizing">
+            <p class="fp-warn" v-if="sizing.total.short">{{ sizing.total.short==1 ? 'One room is' : sizing.total.short+' rooms are' }} short of heat: no set of up to 4 radiators that fits on the walls is enough. Raise the flow temperature, or add underfloor heating.</p>
+            <table class="fp-table fp-schedule">
+              <thead><tr><th title="Untick to leave a room's emitters as they are">Size</th><th>Room</th><th class="num">Output W</th><th class="num">Needed W</th><th class="num">£</th></tr></thead>
+              <tbody>
+                <tr v-for="row in sizing.rows" :key="row.room.id">
+                  <td><input type="checkbox" :checked="row.included" @change="set_sizing_room(row.room, $event.target.checked)" :aria-label="'Size '+row.room.name"></td>
+                  <td><b>{{ row.room.name }}</b>
+                    <div>{{ radiator_list(row.radiators) }}</div>
+                    <small class="fp-muted" v-if="row.included && row.room.radiators.length && radiator_list(row.room.radiators)!=radiator_list(row.radiators)">now {{ radiator_list(row.room.radiators) }}</small>
+                    <small class="fp-muted" v-if="row.room.ufh.length"> with underfloor heating</small></td>
+                  <td :class="['num', row.included ? (row.short ? 'short' : 'ok') : '']">{{ fmt(row.output) }}</td>
+                  <td class="num">{{ row.need>0 ? fmt(row.need) : '-' }}</td>
+                  <td class="num">{{ row.included ? fmt(row.price) : '-' }}</td>
+                </tr>
+                <tr class="fp-total-row"><td></td><td>{{ sizing.total.radiators }} radiators</td><td class="num">{{ fmt(sizing.total.output) }}</td><td></td><td class="num">{{ fmt(sizing.total.price) }}</td></tr>
+                <tr><td></td><td colspan="3">With fitting</td><td class="num">{{ fmt(sizing.total.cost) }}</td></tr>
+                <tr v-if="sizing.total.current_radiators"><td></td><td colspan="3">Same rooms as they are now, bought new and fitted <small class="fp-muted">{{ sizing.total.current_radiators }} radiators</small></td><td class="num" :title="sizing.total.current_cost===null ? 'Some of the radiators on the plan are not in the price list' : ''">{{ sizing.total.current_cost===null ? 'not priced' : fmt(sizing.total.current_cost) }}</td></tr>
+              </tbody>
+            </table>
+            <p class="fp-muted">The heat loss of rooms without emitters is added to the rooms next to them.</p>
+            <flow-uplift v-if="calc.ventilation_method=='en12831'" :flow="sizing.flow" :design="plan.sizing.flow" :rooms="plan.rooms"></flow-uplift>
+            <button class="primary" @click="apply_sizing">Apply to the plan</button>
+            <p class="fp-muted">Replaces the radiators in the ticked rooms and sets the mean water temperature to {{ fmt(sizing.MWT,1) }}°C and the flow rate to {{ fmt(sizing.flow_rate,1) }} L/min. Undo puts them back.</p>
+          </template>
+        </div>
+
+        <template v-if="has_radiators">
+          <h4>Emitters by room</h4>
+          <table class="fp-table fp-emitters">
+            <thead><tr><th>Emitter</th><th class="num" title="Radiator output at a 50 K mean water to room difference">W at ΔT50</th><th class="num">Output W</th><th class="num">Needed W</th></tr></thead>
+            <tbody v-for="g in emitter_rooms" :key="g.room.id">
+              <tr class="fp-emitters-room" @click="goto_room(g.room)" title="Select this room">
+                <td colspan="2"><b>{{ g.room.name }}</b> <small class="fp-muted">{{ g.room.temperature }}°C<template v-if="plan.levels.length>1"> · {{ level_name(g.room.level) }}</template></small></td>
+                <td :class="['num', g.output>=g.heat-1 ? 'ok' : 'short']"><b>{{ fmt(g.output) }}</b></td>
+                <td class="num">{{ fmt(g.heat) }}</td>
+              </tr>
+              <tr v-for="e in g.emitters" :key="e.key" @click="e.rad ? goto_radiator(g.room, e.rad) : goto_room(g.room)" :title="e.rad ? 'Select this radiator' : 'Select this room'">
+                <td class="fp-emitters-name">{{ e.name }} <small class="fp-muted" v-if="e.note">{{ e.note }}</small></td>
+                <td class="num">{{ e.heat50k>0 ? fmt(e.heat50k) : '-' }}</td>
+                <td class="num">{{ e.heat===null ? '-' : fmt(e.heat) }}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <template v-if="rooms_without_emitters.length">
+            <h4>Rooms without emitters</h4>
+            <table class="fp-table fp-emitters">
+              <tbody>
+                <tr v-for="r in rooms_without_emitters" :key="r.id" @click="goto_room(r)" title="Select this room">
+                  <td>{{ r.name }} <small class="fp-muted">{{ r.temperature }}°C<template v-if="plan.levels.length>1"> · {{ level_name(r.level) }}</template></small></td>
+                  <td class="num">{{ fmt(room_calc(r).heat) }} W needed</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+
+          <template v-if="radiator_schedule.length">
+            <h4>Radiator quantities</h4>
+            <table class="fp-table">
+              <tr><th>Radiator</th><th class="num">W at ΔT50</th><th class="num">Quantity</th></tr>
+              <tr v-for="s in radiator_schedule" :key="s.key"><td>{{ s.name }}</td><td class="num">{{ s.heat50k>0 ? fmt(s.heat50k) : '-' }}</td><td class="num">{{ s.count }}</td></tr>
+              <tr class="fp-total-row"><td colspan="2">Total</td><td class="num">{{ radiator_schedule.reduce(function(n,s){ return n+s.count; }, 0) }}</td></tr>
+            </table>
+          </template>
+        </template>
+      </div>
+
       <!-- ============================== Results ============================== -->
       <div class="fp-panel" v-if="tab=='results' && calc">
         <div class="fp-results-head">
@@ -831,9 +951,25 @@
 </div>
 </script>
 
+<script type="text/x-template" id="flow-uplift-template">
+  <div :class="['fp-uplift', uplift===null || uplift>0.05 ? 'fp-uplift-on' : '']">
+    <div class="fp-uplift-head"><span>Flow temperature uplift for the room heat losses</span><b>{{ uplift===null ? 'not possible' : '+'+uplift.toFixed(1)+' °C' }}</b></div>
+    <p v-if="uplift===null">{{ name(flow.rooms[0].id) }} cannot reach its own heat loss at any flow temperature up to 90°C.</p>
+    <p v-else-if="uplift>0.05">A flow temperature of {{ temp(flow.room) }}°C covers every room's own highest heat loss. {{ name(flow.rooms[0].id) }} sets it<template v-if="flow.rooms.length>1">, the next room needs {{ temp(flow.rooms[1].room) }}°C</template>. The zone heat losses need {{ temp(flow.zone) }}°C.</p>
+    <p v-else>The design flow temperature already covers every room's own highest heat loss. The zone heat losses need {{ temp(flow.zone) }}°C.</p>
+    <details>
+      <summary>Flow temperature needed by room</summary>
+      <table class="fp-table">
+        <tr><th>Room</th><th class="num">Zone W</th><th class="num">Zone °C</th><th class="num">Room W</th><th class="num">Room °C</th></tr>
+        <tr v-for="r in flow.rooms" :key="r.id"><td>{{ name(r.id) }}</td><td class="num">{{ Math.round(r.zone_heat) }}</td><td class="num">{{ temp(r.zone) }}</td><td class="num">{{ Math.round(r.room_heat) }}</td><td class="num"><b>{{ temp(r.room) }}</b></td></tr>
+      </table>
+    </details>
+  </div>
+</script>
 <script type="text/javascript" src="heatlossjs/calc.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan_model.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/similar_systems.js?v=<?php echo $v; ?>"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=<?php echo $v; ?>"></script>
 <script type="text/javascript" src="floorplan/floorplan.js?v=<?php echo $v; ?>"></script>
 </body>
 </html>

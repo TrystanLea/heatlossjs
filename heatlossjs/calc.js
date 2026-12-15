@@ -210,12 +210,7 @@ function calculate() {
            if (rad.model==undefined) rad.model="pow"
            if (rad.heat50k==undefined) rad.heat50k = 1000
            
-           if (rad.model=="pow") {
-               var dT = config.heating_MWT - room.temperature
-               rad.heat = rad.heat50k * Math.pow((dT / 50),1.3)
-           } else if (rad.model=="linear") {
-               rad.heat = rad.m * config.heating_MWT + rad.c
-           }
+           rad.heat = radiator_heat(rad, config.heating_MWT, room.temperature)
            
            room.total_radiator_output += rad.heat
         }
@@ -232,16 +227,7 @@ function calculate() {
            
            if (ufh.flooring==undefined) ufh.flooring = 0
            
-           var dT = config.heating_MWT - room.temperature
-
-           // parameters determined using curve fitting of MCS heat pump calculator data
-           var m = 86.7*Math.pow(ufh.flooring,2) - 31.543*ufh.flooring + 5.74385;
-           var c = 424.7*Math.pow(ufh.flooring,2) - 156.403*ufh.flooring + 28.70185;
-           
-           var heat_m2 = (m * dT) - c;
-           if (heat_m2<0) heat_m2 = 0;
-           
-           ufh.heat = heat_m2 * ufh.area;
+           ufh.heat = ufh_heat(ufh, config.heating_MWT, room.temperature);
 
            room.total_ufh_output += ufh.heat
         }
@@ -270,6 +256,21 @@ function calculate() {
     // Annual performance from the manufacturer's declared SCOP
     performance_defaults();
     config.house.scop = scop_performance();
+}
+
+// =========================================
+// Emitter output (W) at a mean water temperature and room temperature
+// =========================================
+function radiator_heat(rad, MWT, room_temperature) {
+    if (rad.model=="linear") return rad.m * MWT + rad.c;
+    return rad.heat50k * Math.pow((MWT - room_temperature) / 50, 1.3);
+}
+
+function ufh_heat(ufh, MWT, room_temperature) {
+    // parameters determined using curve fitting of MCS heat pump calculator data
+    var m = 86.7*Math.pow(ufh.flooring,2) - 31.543*ufh.flooring + 5.74385;
+    var c = 424.7*Math.pow(ufh.flooring,2) - 156.403*ufh.flooring + 28.70185;
+    return Math.max((m * (MWT - room_temperature)) - c, 0) * ufh.area;
 }
 
 // =========================================

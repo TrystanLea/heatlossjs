@@ -289,6 +289,10 @@ kbd {
 .fp-x-cell { width: 30px; text-align: center; }
 .fp-clickable tr:not(:first-child) { cursor: pointer; }
 .fp-clickable tr:not(:first-child):hover td { background: var(--accent-soft); }
+.fp-emitters tbody tr { cursor: pointer; }
+.fp-emitters tbody tr:hover td { background: var(--accent-soft); }
+.fp-emitters-room td { background: var(--bg); }
+.fp-emitters-name { padding-left: 16px !important; }
 td.ok { color: var(--ok); }
 td.short { color: var(--short); }
 
@@ -373,3 +377,18 @@ td.short { color: var(--short); }
   .fp-headline { margin-left: 0; }
   .fp-top { gap: 8px; padding: 8px 16px; }
 }
+
+/* Emitters: auto size and flow temperature uplift */
+.fp-basis { margin-top: 12px; }
+.fp-uplift { background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 10px 0 14px; font-size: 13px; }
+.fp-uplift-on { background: #fff7e6; border: 1px solid #f5d79e; }
+.fp-uplift-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fp-uplift-head b { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fp-uplift p { margin: 6px 0; }
+.fp-uplift summary { cursor: pointer; font-weight: 600; color: #48525c; }
+.fp-sizer { border: 1px solid var(--line); border-radius: 8px; padding: 0 12px 4px; margin-bottom: 16px; }
+.fp-sizer h4 { margin-top: 12px; }
+.fp-sizer-close { margin-left: auto; }
+.fp-sizer-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.fp-schedule td { vertical-align: top; }
+.fp-catalogue input[type=number] { width: 76px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
