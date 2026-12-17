@@ -43,6 +43,18 @@ Open [floorplan.html](floorplan.html) to draw the building instead of typing in 
 
 Saved files are standard heatlossjs json with the plan stored under a `floorplan` key, so they open in both tools. *Table view* opens the generated calculation in the original table interface.
 
+### Desktop version
+
+[desktop/](desktop/) is a small Go program with the web app built in. It serves the app to your own computer and shows it in a window of its own, using Chrome, Edge, Brave or Chromium if one is installed, and otherwise a tab in the default browser. Only the similar systems search needs the internet.
+
+- **Windows**: run `heatlossjs-windows.exe`.
+- **macOS**: unpack the download for Apple silicon or Intel and open `heatlossjs`. As with other Mac apps, closing the window leaves it running, use Quit to stop it.
+- **Linux**: unpack the download and run `./heatlossjs`. `./heatlossjs -install` adds it to the applications menu.
+
+It stops when its window is closed. In a browser tab, stop it from the terminal, or the page that opens if there is none. The downloads are not from an identified developer, so Windows and macOS will ask for confirmation the first time. Plans are autosaved separately from those in your normal browser, use *Save* to keep a copy as a file and *Open* to move one across. `-browser` uses the default browser instead.
+
+To build the downloads for all systems into desktop/dist, with Go 1.21 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
+
 Examples: 
 
 - [midterrace_data.js](files/midterrace_data.js)
