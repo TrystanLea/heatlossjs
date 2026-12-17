@@ -61,8 +61,13 @@ It stops when its window is closed. In a browser tab, stop it from the terminal,
     heatlossjs house.json               open a window on it, and return
     heatlossjs calc house.json          heat loss, emitters, performance and warnings
     heatlossjs calc house.json -json    all the figures, as JSON
+    heatlossjs image house.json         picture of every floor, to house-plan.png
 
 `calc` uses the same calculation as the web app. These files hold only the plan, under a `floorplan` key: a file from *Save* also has the generated calculation, which is removed at the first change. Use *Save a copy* for a file that opens in the table view.
+
+`image` needs no browser or screen. It shows the rooms with their heat loss over a grid of the coordinates in the file, so an agent can check its work against the drawings. `-floor "Ground floor"` gives one floor in more detail and `-edges` shows the edge numbers that wall settings go by.
+
+Both point out outside walls that are closed in by the rooms around them, which the plan editor also marks, and lists under *Results*. These are usually a chimney breast, a gap wider than the plan's `wall_gap` or a room that has not been drawn, and add heat loss that is not there.
 
 In a clone of this repository, keep your own houses in a `projects/` folder: git ignores it, so drawings and client details are not committed by accident.
 

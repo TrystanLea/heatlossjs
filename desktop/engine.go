@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,8 +17,12 @@ type engine struct{ vm *goja.Runtime }
 
 // In the order that floorplan.html loads them
 var scripts = []string{
-	"heatlossjs/calc.js", "floorplan/floorplan_model.js", "floorplan/auto_sizer.js", "floorplan/plan_file.js",
+	"heatlossjs/calc.js", "floorplan/floorplan_model.js", "floorplan/auto_sizer.js",
+	"floorplan/wall_check.js", "floorplan/plan_file.js",
 }
+
+//go:embed drawing.js
+var drawingScript string
 
 const engineSetup = `var console = { log: function() {} };
 var config = {};`
@@ -34,6 +39,9 @@ function command_calc(src, as_json) {
 	if (file.generated) report.warnings.push("This file has settings, rooms or radiators outside \"floorplan\", which are used over those inside it. " +
 		"To edit the plan directly, first remove every key except \"floorplan\", or make a change with the file open in heatlossjs");
 	return as_json ? JSON.stringify(report, null, 2)+"\n" : plan_file.report_text(report);
+}
+function command_image(src, floor, edges) {
+	return JSON.stringify(plan_drawing(open_file(src).plan, floor, edges));
 }
 function command_new(name) {
 	var plan = floorplan_model.default_plan();
@@ -54,6 +62,9 @@ func newEngine() (*engine, error) {
 		if _, err := vm.RunScript(name, string(src)); err != nil {
 			return nil, err
 		}
+	}
+	if _, err := vm.RunScript("drawing.js", drawingScript); err != nil {
+		return nil, err
 	}
 	_, err := vm.RunString(engineCommands)
 	return &engine{vm}, err

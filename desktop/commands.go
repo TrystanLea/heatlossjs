@@ -17,6 +17,8 @@ heatlossjs house.json          open a window on a file. Changes made in the wind
                                to the file, and changes to the file show in the window.
 heatlossjs new house.json      make a file with an empty plan
 heatlossjs calc house.json     heat loss, emitters and warnings. With -json for all the figures.
+heatlossjs image house.json    picture of the plan, to house-plan.png or the .png named after it.
+                               With -floor "Ground floor" for one floor, -edges to number the walls.
 
 Options
 `

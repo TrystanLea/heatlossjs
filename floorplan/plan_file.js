@@ -10,7 +10,7 @@
 //   - files the desktop version works on: the plan under "floorplan" and nothing generated, so
 //     that there is one place to edit each value.
 //
-// Requires: calc.js, floorplan_model.js, auto_sizer.js
+// Requires: calc.js, floorplan_model.js, auto_sizer.js, wall_check.js
 var plan_file = (function() {
 
     var M = floorplan_model;
@@ -174,6 +174,9 @@ var plan_file = (function() {
     function report(plan) {
         var a = M.analyse(plan);
         var warnings = a.warnings.slice();
+        var hidden = wall_check.warnings(wall_check.hidden_walls(plan, a), a.names, true);
+        if (hidden.length) warnings = warnings.concat(hidden, "For walls that are closed in: draw the room that is missing, raise \"wall_gap\" if it is a wall between two rooms, "+
+            "or if it is solid, e.g. a chimney breast, give the edge a \"boundary\" with a temperature in \"T\" close to the room's");
         config = a.config;
         calculate();
         var cfg = config, h = cfg.house, en = cfg.ventilation_method=="en12831";

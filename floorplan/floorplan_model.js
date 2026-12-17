@@ -428,6 +428,51 @@ var floorplan_model = (function () {
         return null;
     }
 
+    // ----------------------------------------------------------------------------------------
+    // Shapes to draw
+    // ----------------------------------------------------------------------------------------
+
+    // The wall a window or door sits in, preferring the heated side. walls: from analyse(), of its floor
+    function opening_host(op, walls) {
+        var best = null;
+        walls.forEach(function(w) {
+            if (!w.band) return;
+            var t = opening_along(op, w, w.dist);
+            if (t===null || t<w.lo-0.001 || t>w.hi+0.001) return;
+            if (!best || (best.item===null && w.item!==null)) best = w;
+        });
+        return best;
+    }
+
+    // Window or door through the full thickness of its wall w
+    function opening_rect(op, w) {
+        if (!w) return null;
+        var t = along(w, op.x, op.y), h = op.width/2;
+        return [line_point(w, t-h), line_point(w, t+h), line_point(w, t+h, w.thick), line_point(w, t-h, w.thick)];
+    }
+
+    // Radiator outline: on the room side of its wall, a little off the wall
+    function radiator_rect(room, rad, depth) {
+        var at = radiator_edge(room, rad);
+        if (!at) return null;
+        var e = at.edge, h = (rad.length>0 ? rad.length : 1)/2, gap = 0.04;
+        return [line_point(e, at.t-h, -gap), line_point(e, at.t+h, -gap),
+                line_point(e, at.t+h, -gap-depth), line_point(e, at.t-h, -gap-depth)];
+    }
+
+    // Colour of the heat map, [r, g, b], for 0 to 1
+    function heat_colour(t) {
+        var stops = [[0,[255,250,235]],[0.35,[255,214,140]],[0.7,[245,140,80]],[1,[214,64,52]]];
+        t = Math.max(0, Math.min(1, t));
+        for (var i=1; i<stops.length; i++) {
+            if (t<=stops[i][0]) {
+                var a = stops[i-1], b = stops[i], f = (t-a[0])/(b[0]-a[0]);
+                return a[1].map(function(v,k){ return Math.round(v+(b[1][k]-v)*f); });
+            }
+        }
+        return [214,64,52];
+    }
+
     // Thickness of the parts of a wall that are not shared with another room,
     // shared walls take their thickness from the gap between the two rooms
     function edge_thickness(plan, p) {
@@ -1093,6 +1138,10 @@ var floorplan_model = (function () {
         radiator_length: radiator_length,
         radiator_spec: radiator_spec,
         radiator_edge: radiator_edge,
+        radiator_rect: radiator_rect,
+        opening_host: opening_host,
+        opening_rect: opening_rect,
+        heat_colour: heat_colour,
         remap_edge_props: remap_edge_props,
         openings_on_room: openings_on_room,
         guess_temperature: guess_temperature,

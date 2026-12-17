@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -174,5 +175,74 @@ func TestAccess(t *testing.T) {
 	}
 	if c := open(live.token, ""); c != 200 {
 		t.Errorf("with token: %d", c)
+	}
+}
+
+// Four rooms around a chimney breast, in an L shaped building so that it also has a corner outdoors
+const chimneyHouse = `{"floorplan": {
+	"levels": [{"id": "L1", "name": "Ground floor", "height": 2.4}],
+	"rooms": [
+		{"name": "North", "level": "L1", "points": [[0,0],[8,0],[8,3],[0,3]]},
+		{"name": "West", "level": "L1", "points": [[0,3.1],[3,3.1],[3,6],[0,6]]},
+		{"name": "East", "level": "L1", "points": [[4,3.1],[8,3.1],[8,6],[4,6]]},
+		{"name": "South", "level": "L1", "points": [[0,6.1],[5,6.1],[5,9],[0,9]]}
+	]
+}}`
+
+func TestWallCheck(t *testing.T) {
+	calc := func(text string) string {
+		var out strings.Builder
+		if err := calcCommand(&out, []string{writeTemp(t, text)}); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	out := calc(chimneyHouse)
+	for _, want := range []string{"North: 1.0 m of wall (edge 2)", "West: 2.9 m of wall (edge 1)", "East: 2.9 m of wall (edge 3)", "South: 1.0 m of wall (edge 0)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+	// Open to the outside without the room to the south
+	south := strings.Index(chimneyHouse, ",\n\t\t{\"name\": \"South\"")
+	if out := calc(chimneyHouse[:south] + "]}}"); strings.Contains(out, "closed in") {
+		t.Errorf("a gap open to the outside: %s", out)
+	}
+	if out := calc(smallHouse); strings.Contains(out, "closed in") {
+		t.Errorf("a plain house: %s", out)
+	}
+}
+
+func TestImage(t *testing.T) {
+	path := writeTemp(t, smallHouse)
+	if err := imageCommand(io.Discard, []string{path, "-edges", "-floor", "ground floor"}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(strings.TrimSuffix(path, ".json") + "-plan.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	img, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The window
+	blue := 0
+	for y := range img.Bounds().Dy() {
+		for x := range img.Bounds().Dx() {
+			if r, g, b, _ := img.At(x, y).RGBA(); r>>8 == 63 && g>>8 == 167 && b>>8 == 224 {
+				blue++
+			}
+		}
+	}
+	if blue < 1000 {
+		t.Errorf("%d pixels of window in %v", blue, img.Bounds())
+	}
+	if err := imageCommand(io.Discard, []string{path, "-floor", "Loft"}); err == nil || !strings.Contains(err.Error(), "Ground floor") {
+		t.Errorf("no such floor: %v", err)
+	}
+	if err := imageCommand(io.Discard, []string{path, path}); err == nil {
+		t.Error("made a picture over the plan")
 	}
 }

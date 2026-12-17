@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, plan_file.js, live_file.js
+// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, wall_check.js, plan_file.js, live_file.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -80,6 +80,7 @@ var app = Vue.createApp({
         place_rad: null,
         guides: [],
         calc: null,
+        hidden_walls: [],   // outside walls that are closed in, see wall_check.js
         file: live_id ? { name: "", state: "saving", message: "" } : null,
         tab: 'details',
         show_sizer: false,
@@ -163,6 +164,11 @@ var app = Vue.createApp({
             if (this.level_index<1) return [];
             var id = this.plan.levels[this.level_index-1].id;
             return this.analysis.walls.filter(function(w){ return w.level==id && w.band; });
+        },
+        hidden_warnings: function() { return wall_check.warnings(this.hidden_walls, this.analysis.names); },
+        level_hidden_walls: function() {
+            var id = this.level.id;
+            return this.drag && this.drag.type!='pan' ? [] : this.hidden_walls.filter(function(h) { return h.wall.level==id; });
         },
         level_opening_shapes: function() {
             var self = this;
@@ -600,6 +606,7 @@ var app = Vue.createApp({
             try {
                 calculate();
                 this.calc = Object.freeze(cfg);
+                this.hidden_walls = Object.freeze(wall_check.hidden_walls(Vue.toRaw(this.plan), this.analysis));
             } catch (e) {
                 console.error(e);
             }
@@ -676,16 +683,7 @@ var app = Vue.createApp({
             return Number(v).toLocaleString(undefined, {minimumFractionDigits: dp, maximumFractionDigits: dp});
         },
         heat_colour: function(wm2) {
-            var stops = [[0,[255,250,235]],[0.35,[255,214,140]],[0.7,[245,140,80]],[1,[214,64,52]]];
-            var t = Math.max(0, Math.min(1, wm2/this.max_wm2));
-            for (var i=1; i<stops.length; i++) {
-                if (t<=stops[i][0]) {
-                    var a = stops[i-1], b = stops[i], f = (t-a[0])/(b[0]-a[0]);
-                    var c = a[1].map(function(v,k){ return Math.round(v+(b[1][k]-v)*f); });
-                    return "rgb("+c.join(",")+")";
-                }
-            }
-            return "rgb(214,64,52)";
+            return "rgb("+M.heat_colour(wm2/this.max_wm2).join(",")+")";
         },
         room_fill: function(r) {
             if (!r.heated) return "url(#fp-hatch)";
@@ -715,21 +713,11 @@ var app = Vue.createApp({
         },
         // The wall a window or door sits in, preferring the heated side
         opening_host: function(op) {
-            var best = null;
-            this.level_walls.forEach(function(w) {
-                if (!w.band) return;
-                var t = M.opening_along(op, w, w.dist);
-                if (t===null || t<w.lo-0.001 || t>w.hi+0.001) return;
-                if (!best || (best.item===null && w.item!==null)) best = w;
-            });
-            return best;
+            return M.opening_host(op, this.level_walls);
         },
         // Window or door drawn through the full thickness of its wall
         opening_rect: function(op) {
-            var w = this.opening_host(op);
-            if (!w) return null;
-            var t = M.along(w, op.x, op.y), h = op.width/2;
-            return [M.line_point(w, t-h), M.line_point(w, t+h), M.line_point(w, t+h, w.thick), M.line_point(w, t-h, w.thick)];
+            return M.opening_rect(op, this.opening_host(op));
         },
         // Faint double line down the middle of a window or door in an outside wall,
         // left out when the wall is drawn too thin for it to read
@@ -745,12 +733,7 @@ var app = Vue.createApp({
         },
         // Radiator outline: on the room side of its wall, a little off the wall
         radiator_rect: function(room, rad) {
-            var at = M.radiator_edge(room, rad);
-            if (!at) return null;
-            var e = at.edge, h = (rad.length>0 ? rad.length : 1)/2;
-            var gap = 0.04, depth = Math.max(0.1, 5/this.view.scale);
-            return [M.line_point(e, at.t-h, -gap), M.line_point(e, at.t+h, -gap),
-                    M.line_point(e, at.t+h, -gap-depth), M.line_point(e, at.t-h, -gap-depth)];
+            return M.radiator_rect(room, rad, Math.max(0.1, 5/this.view.scale));
         },
         radiator_title: function(room, rad, i) {
             var rc = this.room_calc(room);

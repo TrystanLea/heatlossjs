@@ -178,6 +178,7 @@ kbd {
 .wall-boundary { stroke: var(--wall-boundary); stroke-width: 2.5; }
 .wall-unheated { stroke: var(--wall-unheated); stroke-width: 2.5; }
 .wall-internal { stroke: var(--wall-internal); stroke-width: 1.5; }
+.wall-hidden { stroke: #e6007e; stroke-width: 5; }
 .wall-junction { display: none; }
 
 .band { stroke: none; }

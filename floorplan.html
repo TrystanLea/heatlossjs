@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="misc/icon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=34" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=35" />
 <script src="misc/vue-3.5.47.global.prod.js"></script>
 </head>
 <body>
@@ -97,6 +97,8 @@
 
           <line v-for="(w,i) in level_walls" :key="'w'+i" :x1="sx(w.x1)" :y1="sy(w.y1)" :x2="sx(w.x2)" :y2="sy(w.y2)"
             :class="['wall', 'wall-'+wall_class(w)]"/>
+
+          <line v-for="(h,i) in level_hidden_walls" :key="'hw'+i" :x1="sx(h.x1)" :y1="sy(h.y1)" :x2="sx(h.x2)" :y2="sy(h.y2)" class="wall wall-hidden"/>
 
           <polygon v-for="r in level_radiators" :key="'rad'+r.rad.id" :points="poly(r.rect)"
             :class="['radiator', {selected: selected_radiator && selected_radiator.rad===r.rad}]"><title>{{ radiator_title(r.room, r.rad, r.index) }}</title></polygon>
@@ -844,8 +846,11 @@
           <div><span>Heat loss per m²</span><b>{{ calc.house.total_area>0 ? fmt(calc.house.building_heatloss/calc.house.total_area) : '-' }} W/m²</b></div>
         </div>
 
-        <ul class="fp-warnings" v-if="analysis.warnings.length">
+        <ul class="fp-warnings" v-if="analysis.warnings.length || hidden_warnings.length">
           <li v-for="(w,i) in analysis.warnings" :key="i">{{ w }}</li>
+          <li v-for="(w,i) in hidden_warnings" :key="'h'+i">{{ w }}</li>
+          <li v-if="hidden_warnings.length">Walls that are closed in are marked in pink on the plan. Draw the room that is missing, raise the wall gap (Building) if it is a wall between two rooms,
+            or if it is solid, e.g. a chimney breast, click the wall and choose a boundary with a temperature close to the room's.</li>
         </ul>
 
         <h4>Rooms</h4>
@@ -991,12 +996,13 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=34"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=34"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=34"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=34"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=34"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=34"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=34"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=35"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=35"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=35"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=35"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=35"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=35"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=35"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=35"></script>
 </body>
 </html>
