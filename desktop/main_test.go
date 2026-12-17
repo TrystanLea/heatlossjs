@@ -9,6 +9,13 @@ import (
 	"testing"
 )
 
+func newServer(live *liveFiles) *httptest.Server {
+	s := httptest.NewUnstartedServer(nil)
+	s.Config.Handler = handler("http://"+s.Listener.Addr().String(), live, func() {})
+	s.Start()
+	return s
+}
+
 func get(t *testing.T, url string) (*http.Response, string) {
 	t.Helper()
 	r, err := http.Get(url)
@@ -25,7 +32,7 @@ func get(t *testing.T, url string) (*http.Response, string) {
 
 // Every local file the pages use has to be in embed.go
 func TestPagesAreComplete(t *testing.T) {
-	s := httptest.NewServer(handler("", func() {}))
+	s := newServer(newLiveFiles())
 	defer s.Close()
 	links := regexp.MustCompile(`(?:src|href)="([^"#:{}]+)"|getJSON\("([^"]+)"`)
 	for _, page := range []string{"floorplan.html", "index.html", "heatlossjs/template.html"} {
@@ -55,7 +62,7 @@ func TestPagesAreComplete(t *testing.T) {
 }
 
 func TestRunningVersion(t *testing.T) {
-	s := httptest.NewServer(handler("", func() {}))
+	s := newServer(newLiveFiles())
 	defer s.Close()
 	if v, ok := runningVersion(s.URL); !ok || v != version {
 		t.Errorf("got %q, %v", v, ok)
@@ -70,9 +77,9 @@ func TestRunningVersion(t *testing.T) {
 func TestStopButton(t *testing.T) {
 	stopped := false
 	base := "http://127.0.0.1:8417"
-	h := handler(base, func() { stopped = true })
+	h := handler(base, newLiveFiles(), func() { stopped = true })
 	for _, origin := range []string{"", "https://example.com", base} {
-		r := httptest.NewRequest("POST", controlPath, nil)
+		r := httptest.NewRequest("POST", base+controlPath, nil)
 		r.Header.Set("Origin", origin)
 		h.ServeHTTP(httptest.NewRecorder(), r)
 		if stopped != (origin == base) {

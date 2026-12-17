@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="misc/icon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=33" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=34" />
 <script src="misc/vue-3.5.47.global.prod.js"></script>
 </head>
 <body>
@@ -35,13 +35,24 @@
     </div>
 
     <div class="fp-file">
+      <span v-if="file" :class="['fp-live', file.state]" :title="file.message || 'Changes are saved to this file, and changes to the file show here'">{{ file.name }} <small>{{ { saved: 'saved', saving: 'saving', conflict: 'changed twice', error: 'problem' }[file.state] }}</small></span>
+      <template v-else>
       <button @click="file_new">New</button>
       <button @click="$refs.open.click()">Open</button>
+      </template>
       <input type="file" ref="open" style="display:none" accept=".json,application/json" @change="file_open">
-      <button @click="file_save">Save</button>
+      <button @click="file_save">{{ file ? 'Save a copy' : 'Save' }}</button>
       <button @click="open_table" title="Open the generated calculation in the original table view">Table view</button>
     </div>
   </header>
+
+  <div class="fp-live-bar" v-if="file && file.message">
+    <span>{{ file.message }}</span>
+    <template v-if="file.state=='conflict'">
+      <button @click="use_file(true)">Use the file's version</button>
+      <button @click="use_file(false)">Keep the version here</button>
+    </template>
+  </div>
 
   <div class="fp-main">
 
@@ -514,7 +525,7 @@
             Pan by dragging empty space, zoom with the scroll wheel. Shift-click rooms to select several and merge them into L-shapes.
             <kbd>Alt</kbd> turns off snapping, <kbd>Del</kbd> deletes, <kbd>Ctrl+Z</kbd> undoes and arrow keys nudge.
           </p>
-          <div class="fp-buttons"><button @click="file_example">Load example house</button></div>
+          <div class="fp-buttons" v-if="!file"><button @click="file_example">Load example house</button></div>
         </template>
       </div>
 
@@ -980,10 +991,12 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=33"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=33"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=33"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=33"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=33"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=34"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=34"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=34"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=34"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=34"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=34"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=34"></script>
 </body>
 </html>

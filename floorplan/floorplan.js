@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js
+// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, plan_file.js, live_file.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -29,46 +29,6 @@ function load_saved_plan() {
     return null;
 }
 
-// Fill in anything missing from older or hand edited plans
-function normalize_plan(plan) {
-    var d = M.default_plan();
-    for (var z in d) if (plan[z]===undefined) plan[z] = d[z];
-    for (var z in d.defaults) if (plan.defaults[z]===undefined) plan.defaults[z] = d.defaults[z];
-    plan.sizing = Object.assign(auto_sizer.default_settings(), plan.sizing);
-    var max_id = 0;
-    function track(id) { var n = parseInt(String(id).replace(/\D/g,"")); if (n>max_id) max_id = n; }
-    plan.levels.forEach(function(l) { track(l.id); });
-    plan.rooms.forEach(function(r) {
-        track(r.id);
-        if (r.heated===undefined) r.heated = true;
-        if (r.temperature===undefined) r.temperature = 20;
-        if (r.ach===undefined) r.ach = plan.default_ach;
-        if (r.height===undefined) r.height = null;
-        if (!r.edges || Array.isArray(r.edges)) r.edges = {};
-        if (r.floor===undefined) r.floor = null;
-        if (r.ceiling===undefined) r.ceiling = null;
-        if (!r.extra) r.extra = [];
-        if (!r.radiators) r.radiators = [];
-        if (!r.ufh) r.ufh = [];
-    });
-    // EN 12831 ventilation settings and room inputs (calc.js)
-    ventilation_defaults(plan);
-    plan.openings.forEach(function(op) { track(op.id); });
-    plan.rooms.forEach(function(r) { r.radiators.forEach(function(rad) { if (rad.id) track(rad.id); }); });
-    if (!(plan.next_id>max_id)) plan.next_id = max_id+1;
-    plan.rooms.forEach(function(r) {
-        r.radiators.forEach(function(rad) {
-            if (rad.model=='fancoil') {
-                if (FAN_SPEEDS.indexOf(rad.speed)==-1) rad.speed = "low";
-                rad.wk = Object.assign({ low: 0, medium: 0, high: 0 }, rad.wk);
-            }
-            if (!rad.id) rad.id = "q"+(plan.next_id++);
-            if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
-        });
-    });
-    return plan;
-}
-
 function download_data(filename, data) {
     var blob = new Blob([data], {type: 'application/json'});
     var elem = window.document.createElement('a');
@@ -92,14 +52,19 @@ var SPLIT_CURSOR = 'url("data:image/svg+xml,' + encodeURIComponent(
     '<path d="'+ICONS.split+'" stroke="#fff" stroke-width="4"/><path d="'+ICONS.split+'" stroke="#1f2933" stroke-width="1.8"/></svg>') +
     '") 12 12, crosshair';
 
-var saved_plan = load_saved_plan();
+// Desktop version: the file this window is on, see live_file.js
+var live_id = new URLSearchParams(window.location.search).get("file");
+var live = null;
+var live_contents = null;   // as last read, for what it has besides the plan
+
+var saved_plan = live_id ? M.default_plan() : load_saved_plan();
 var first_visit = !saved_plan;
 
 var app = Vue.createApp({
     template: '#floorplan-template',
 
     data: function() { return {
-        plan: normalize_plan(saved_plan || M.example_plan()),
+        plan: plan_file.normalize(saved_plan || M.example_plan()),
         level_id: null,
         tool: 'select',
         sel: null,
@@ -115,6 +80,7 @@ var app = Vue.createApp({
         place_rad: null,
         guides: [],
         calc: null,
+        file: live_id ? { name: "", state: "saving", message: "" } : null,
         tab: 'details',
         show_sizer: false,
         prices_date: auto_sizer.PRICES_DATE,
@@ -452,6 +418,18 @@ var app = Vue.createApp({
             self.fit();
             self.run_calc();
         });
+        if (live_id) {
+            live = live_file(live_id, {
+                load: function(contents, first) { self.load_file(contents, first); },
+                busy: function() {
+                    return !!self.drag || self.solver.running || JSON.stringify(self.plan)!==self.history[self.history_index];
+                },
+                status: function(f) {
+                    if (JSON.stringify(f)!=JSON.stringify(self.file)) self.file = f;
+                    document.title = f.name+" - HeatLoss.js";
+                }
+            });
+        }
     },
 
     methods: {
@@ -914,18 +892,45 @@ var app = Vue.createApp({
             this.schedule_calc();
         },
         save_local: function(s) {
+            if (live_id) {
+                if (live) live.save(plan_file.write(JSON.parse(s || JSON.stringify(this.plan)), live_contents));
+                return;
+            }
             try { localStorage.setItem(STORAGE_KEY, s || JSON.stringify(this.plan)); } catch (e) {}
         },
         restore: function(index) {
             this.history_index = index;
-            this.plan = JSON.parse(this.history[index]);
+            this.show_plan(JSON.parse(this.history[index]));
+            this.save_local(this.history[index]);
+        },
+        // A changed version of the same plan: stays on the floor and selection if they are still there
+        show_plan: function(plan) {
+            this.plan = plan;
             if (!this.room_by_id(this.sel && this.sel.id) && this.sel && this.sel.kind=='room') this.sel = null;
             if (this.sel && this.sel.kind=='opening' && !this.selected_opening) this.sel = null;
             if (this.sel && this.sel.kind=='wall' && !this.room_by_id(this.sel.room)) this.sel = null;
             if (!this.plan.levels.some(function(l){ return l.id==this.level_id; }, this)) this.level_id = this.plan.levels[0].id;
             this.multi = [];
-            this.save_local(this.history[index]);
         },
+        // New contents of the live file. Goes in the history, so that undo also works on changes
+        // made by other programs.
+        load_file: function(contents, first) {
+            var plan = plan_file.read(M.clone(contents));
+            live_contents = contents;
+            this.show_plan(plan);
+            if (first) {
+                this.reset_history();
+                var self = this;
+                this.$nextTick(function(){ self.fit(); });
+            } else {
+                this.history = this.history.slice(0, this.history_index+1);
+                this.history.push(JSON.stringify(this.plan));
+                if (this.history.length>200) this.history.shift();
+                this.history_index = this.history.length-1;
+            }
+            this.schedule_calc();
+        },
+        use_file: function(theirs) { if (theirs) live.use_theirs(); else live.use_mine(); },
         undo: function() { if (this.history_index>0) this.restore(this.history_index-1); },
         redo: function() { if (this.history_index<this.history.length-1) this.restore(this.history_index+1); },
 
@@ -2077,7 +2082,7 @@ var app = Vue.createApp({
             return cfg;
         },
         load_plan: function(plan) {
-            this.plan = normalize_plan(plan);
+            this.plan = plan_file.normalize(plan);
             this.level_id = this.plan.levels[0].id;
             this.sel = null;
             this.multi = [];
@@ -2119,34 +2124,8 @@ var app = Vue.createApp({
             reader.onload = function(ev) {
                 var c;
                 try { c = JSON.parse(ev.target.result); } catch (err) { alert("Could not read this file as JSON"); return; }
-                if (!c || !c.floorplan) {
-                    alert("This file does not contain a floor plan. It can be opened in the table view instead.");
-                    return;
-                }
-                var plan = c.floorplan;
-                // Settings and radiators may have been edited in the table view since
-                ['project_name','degreedays','heating_MWT','heatpump_flow_rate','heatpump_size','hot_water_kwh','hot_water_temperature','ventilation_method','ventilation','T','element_type'].forEach(function(k) {
-                    if (c[k]!==undefined) plan[k] = c[k];
-                });
-                normalize_plan(plan);
-                if (c.rooms) {
-                    var names = M.analyse(plan).names;
-                    plan.rooms.forEach(function(r) {
-                        var cr = c.rooms[names[r.id]];
-                        if (!r.heated || !cr) return;
-                        r.temperature = cr.temperature;
-                        r.ach = cr.air_change_an_hour;
-                        ['n_min','qv_ATD','qv_exh','qv_sup','qv_comb'].forEach(function(k) { if (cr[k]!==undefined) r[k] = cr[k]; });
-                        var old = r.radiators;
-                        r.radiators = (cr.radiators||[]).map(function(rad, i) {
-                            var q = { name: rad.name, heat50k: rad.heat50k, model: rad.model, m: rad.m, c: rad.c };
-                            if (rad.model=='fancoil') { delete q.heat50k; q.speed = rad.speed; q.wk = rad.wk; }
-                            if (old[i]) { q.id = old[i].id; q.length = old[i].length; if (old[i].place) q.place = old[i].place; }
-                            return q;
-                        });
-                        r.ufh = (cr.ufh||[]).map(function(u){ return { name: u.name, area: u.area, flooring: u.flooring }; });
-                    });
-                }
+                var plan;
+                try { plan = plan_file.read(c); } catch (err) { alert(err.message); return; }
                 self.show_intro = false;
                 self.load_plan(plan);
             };

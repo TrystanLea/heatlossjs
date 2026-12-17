@@ -53,7 +53,22 @@ Saved files are standard heatlossjs json with the plan stored under a `floorplan
 
 It stops when its window is closed. In a browser tab, stop it from the terminal, or the page that opens if there is none. The downloads are not from an identified developer, so Windows and macOS will ask for confirmation the first time. Plans are autosaved separately from those in your normal browser, use *Save* to keep a copy as a file and *Open* to move one across. `-browser` uses the default browser instead.
 
-To build the downloads for all systems into desktop/dist, with Go 1.21 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
+#### Working on a file, with an AI agent or other programs
+
+`heatlossjs house.json` opens a window on a file. Changes made in the window are saved to the file, and changes made to the file by another program show in the window straight away, so you can design by talking to an agent such as Claude Code and see and adjust the plan as it goes. If both change it at the same time you are asked which version to keep. Undo works on changes from either side.
+
+    heatlossjs new house.json           make a file with an empty plan
+    heatlossjs house.json               open a window on it, and return
+    heatlossjs calc house.json          heat loss, emitters, performance and warnings
+    heatlossjs calc house.json -json    all the figures, as JSON
+
+`calc` uses the same calculation as the web app. These files hold only the plan, under a `floorplan` key: a file from *Save* also has the generated calculation, which is removed at the first change. Use *Save a copy* for a file that opens in the table view.
+
+In a clone of this repository, keep your own houses in a `projects/` folder: git ignores it, so drawings and client details are not committed by accident.
+
+On Windows and macOS the command is the full path to the program, `heatlossjs-windows.exe` or `heatlossjs.app/Contents/MacOS/heatlossjs`.
+
+To build the downloads for all systems into desktop/dist, with Go 1.26 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
 
 Examples: 
 

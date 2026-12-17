@@ -30,3 +30,6 @@ func profileInUse(profile string) bool {
 	pid, err := strconv.Atoi(target[strings.LastIndex(target, "-")+1:])
 	return err == nil && pid > 0 && syscall.Kill(pid, 0) == nil
 }
+
+// Only needed on Windows
+func openConsole() {}

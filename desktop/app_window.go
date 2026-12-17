@@ -15,11 +15,16 @@ type appBrowser struct {
 	profile string // of heatlossjs only, which holds its autosaved plans
 }
 
-func findAppBrowser() *appBrowser {
+func settingsDir() (string, error) {
 	config, err := os.UserConfigDir()
 	if runtime.GOOS == "windows" {
-		config, err = os.UserCacheDir() // AppData\Local, as the profile shouldn't roam
+		config, err = os.UserCacheDir() // AppData\Local, as the browser profile shouldn't roam
 	}
+	return filepath.Join(config, "heatlossjs"), err
+}
+
+func findAppBrowser() *appBrowser {
+	settings, err := settingsDir()
 	if err != nil {
 		return nil
 	}
@@ -28,7 +33,7 @@ func findAppBrowser() *appBrowser {
 		if err != nil {
 			continue
 		}
-		profile := filepath.Join(config, "heatlossjs", "browser")
+		profile := filepath.Join(settings, "browser")
 		if snap := snapName(path); snap != "" {
 			// Snaps can't write to hidden folders in the home folder
 			home, err := os.UserHomeDir()

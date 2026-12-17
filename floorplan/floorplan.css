@@ -89,7 +89,11 @@ kbd {
 .fp-headline { margin-left: auto; text-align: right; cursor: pointer; line-height: 1.15; }
 .fp-headline b { font-size: 20px; }
 .fp-headline-sub { color: var(--muted); font-size: 12px; }
-.fp-file { display: flex; gap: 6px; }
+.fp-file { display: flex; gap: 6px; align-items: center; }
+.fp-live { font-size: 13px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-live small { color: var(--muted); }
+.fp-live.conflict small, .fp-live.error small { color: var(--short); }
+.fp-live-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px; background: #fff7e6; border-bottom: 1px solid #f5d79e; color: #8a5a00; }
 
 .fp-main { flex: 1; display: flex; min-height: 0; }
 
