@@ -8,10 +8,17 @@
 // Two stages: the list has most values but only the coldest days' flow temperature, so the
 // nearest SHORTLIST by those are ranked again with each one's inferred design flow temperature
 // and emitter capacity.
+//
+// The data is public and read straight from heatpumpmonitor.org by the browser. Nothing about the
+// design is sent: the matching is done here.
 var similar_systems = (function() {
 
-    var URL = "floorplan/similar_systems.php";
+    var HPMON = "https://heatpumpmonitor.org/";
     var SHORTLIST = 40, RESULTS = 10;
+    var MIN_DAYS = 330;
+    var TIMEOUT = 20000;           // ms, per request
+    var PARALLEL = 6;              // system details requested at the same time
+    var CACHE_TIME = 12*3600000;   // ms, the stats and measurements are updated nightly
 
     // tol: the difference that counts as one step apart, ln: as a ratio. weight: importance
     var CRITERIA = [
@@ -85,24 +92,124 @@ var similar_systems = (function() {
         return v.length%2 ? v[m] : (v[m-1]+v[m])/2;
     }
 
-    function get(url) {
-        return fetch(url).then(function(r) {
-            return r.json().catch(function() {
-                throw new Error("The server could not run the search (status "+r.status+")");
-            }).then(function(data) {
-                if (!r.ok) throw new Error(data.error || "Request failed");
-                return data;
+    // A numeric value, or null
+    function number(row, key) {
+        var v = row ? row[key] : null;
+        if (typeof v=="string" && v.trim()!=="") v = Number(v);
+        return typeof v=="number" && isFinite(v) ? v : null;
+    }
+    // As number, with the 0 of an empty form field as null
+    function positive(row, key) {
+        var v = number(row, key);
+        return v>0 ? v : null;
+    }
+
+    // The standard filter of the heatpumpmonitor.org performance analysis: public, MID metered,
+    // a year of data, air source, H4 boundary (all pumps and controls included), no cooling, and
+    // no data flag
+    function comparable(s, st) {
+        return number(s, "mid_metering")===1
+            && number(st, "combined_data_length") >= MIN_DAYS*86400
+            && number(st, "combined_cop") > 0
+            && s.hp_type=="Air Source"
+            && number(s, "metering_boundary_code")===4
+            && Math.abs(number(st, "cooling_heat_kwh")) < 1
+            && !number(s, "data_flag");
+    }
+
+    // The comparable systems, from the public list, last 365 days' stats and Measurements cards
+    function combine(systems, stats, measurements) {
+        var list = [];
+        systems.forEach(function(s) {
+            var st = stats[s.id], m = measurements[s.id];
+            if (!st || !m || !comparable(s, st)) return;
+            var space = positive(st, "space_heat_kwh");
+            list.push({
+                id: Number(s.id),
+                location: s.location,
+                make: s.hp_manufacturer,
+                model: s.hp_model,
+                hp_kw: positive(s, "hp_output"),
+                floor_area: positive(s, "floor_area"),
+                // measured
+                heat_kw: positive(m, "m_heat_loss_design"),
+                flowT_coldest: positive(m, "m_flowT_coldest_days"),
+                design_outsideT: number(m, "m_design_outsideT_996"),
+                space_kwh: space ? Math.round(space*365*86400/number(st, "combined_data_length")) : null,
+                spf: Math.round(number(st, "combined_cop")*1000)/1000,
+                space_cop: positive(st, "space_cop"),
+                water_cop: positive(st, "water_cop")
             });
+        });
+        return list;
+    }
+
+    // The card measurements that are only available per system
+    function detail(m) {
+        return {
+            flowT: positive(m.flowT_design_inferred, "value"),
+            emitter_kw50: positive((m.system_volume || {}).details, "emitter_kw50")
+        };
+    }
+
+    function get(path) {
+        var abort = new AbortController();
+        var timer = setTimeout(function() { abort.abort(); }, TIMEOUT);
+        return fetch(HPMON+path, { credentials: "omit", signal: abort.signal }).then(function(r) {
+            if (!r.ok) throw new Error("status "+r.status);
+            return r.json();
+        }).then(function(data) {
+            if (!data || typeof data!="object") throw new Error("not the expected data");
+            return data;
+        }).catch(function(e) {
+            console.error("heatpumpmonitor.org/"+path, e);
+            throw new Error("Could not load the systems from heatpumpmonitor.org");
+        }).finally(function() { clearTimeout(timer); });
+    }
+
+    // Keep what was loaded while the page is open, failed requests are tried again
+    var cache = {};
+    function cached(key, load) {
+        var c = cache[key];
+        if (c && Date.now()-c.time < CACHE_TIME) return c.promise;
+        c = cache[key] = { time: Date.now(), promise: load() };
+        c.promise.catch(function() { if (cache[key]===c) delete cache[key]; });
+        return c.promise;
+    }
+
+    function load_list() {
+        return cached("list", function() {
+            return Promise.all([
+                get("system/list/public.json"), get("system/stats/last365"), get("measurement/list.json")
+            ]).then(function(r) { return combine(r[0], r[1], r[2]); });
+        });
+    }
+
+    // { id: detail }, without those that failed, unless they all did
+    function load_details(ids) {
+        var out = {}, queue = ids.slice(), error = null;
+        function next() {
+            if (!queue.length) return Promise.resolve();
+            var id = queue.shift();
+            return cached(id, function() {
+                return get("measurement/system.json?id="+id).then(detail);
+            }).then(function(d) { out[id] = d; }, function(e) { error = e; }).then(next);
+        }
+        var workers = [];
+        for (var i=0; i<PARALLEL; i++) workers.push(next());
+        return Promise.all(workers).then(function() {
+            if (error && !Object.keys(out).length) throw error;
+            return out;
         });
     }
 
     // Promise of { target, systems, median_spf, count }. arotherm: only the Vaillant aroTHERM plus
     function find(cfg, arotherm) {
         var t = target(cfg);
-        return get(URL).then(function(list) {
+        return load_list().then(function(list) {
             if (arotherm) list = list.filter(function(s) { return s.make=="Vaillant" && s.model=="Arotherm+"; });
             var near = shortlist(t, list);
-            return get(URL+"?ids="+near.map(function(s) { return s.id; }).join(",")).then(function(details) {
+            return load_details(near.map(function(s) { return s.id; })).then(function(details) {
                 var systems = rank(t, near, details);
                 if (!systems.length) throw new Error("No comparable systems found");
                 return { target: t, systems: systems, count: list.length,
@@ -111,7 +218,8 @@ var similar_systems = (function() {
         });
     }
 
-    return { find: find, target: target, shortlist: shortlist, rank: rank, median: median, CRITERIA: CRITERIA };
+    return { find: find, target: target, shortlist: shortlist, rank: rank, median: median, CRITERIA: CRITERIA,
+             load_list: load_list, load_details: load_details };
 })();
 
 if (typeof module!=='undefined') module.exports = similar_systems;
