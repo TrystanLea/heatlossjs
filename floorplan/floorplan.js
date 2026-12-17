@@ -58,6 +58,10 @@ function normalize_plan(plan) {
     if (!(plan.next_id>max_id)) plan.next_id = max_id+1;
     plan.rooms.forEach(function(r) {
         r.radiators.forEach(function(rad) {
+            if (rad.model=='fancoil') {
+                if (FAN_SPEEDS.indexOf(rad.speed)==-1) rad.speed = "low";
+                rad.wk = Object.assign({ low: 0, medium: 0, high: 0 }, rad.wk);
+            }
             if (!rad.id) rad.id = "q"+(plan.next_id++);
             if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
         });
@@ -357,8 +361,11 @@ var app = Vue.createApp({
                 if (!rc || !(room.radiators.length || room.ufh.length)) return;
                 function heat(e) { return e ? e.heat : null; }   // not calculated yet just after adding one
                 var emitters = room.radiators.map(function(rad, i) {
-                    return { key: 'r'+i, rad: rad, name: rad.name || "Radiator", heat50k: rad.model=='linear' ? null : rad.heat50k,
-                             heat: heat(rc.radiators[i]), note: M.radiator_edge(room, rad) ? "" : "not on the plan" };
+                    var coil = rad.model=='fancoil', notes = [];
+                    if (coil) notes.push(rad.speed+" fan, "+self.fmt(fan_coil_wk(rad),1)+" W/K");
+                    if (!M.radiator_edge(room, rad)) notes.push("not on the plan");
+                    return { key: 'r'+i, rad: rad, name: rad.name || (coil ? "Fan coil" : "Radiator"), heat50k: coil || rad.model=='linear' ? null : rad.heat50k,
+                             heat: heat(rc.radiators[i]), note: notes.join(", ") };
                 }).concat(room.ufh.map(function(u, i) {
                     return { key: 'u'+i, name: "Underfloor heating", heat50k: null, heat: heat(rc.ufh[i]), note: u.area+" m²" };
                 }));
@@ -1854,12 +1861,21 @@ var app = Vue.createApp({
             this.commit();
         },
         new_radiator: function(r) {
-            var last = r.radiators[r.radiators.length-1];
+            var last = r.radiators.filter(function(q) { return q.model!='fancoil'; }).pop();
             var rad = last ? M.clone(last) : { name: "Double panel 1000x600", heat50k: 1790 };
             delete rad.place;
             rad.id = "q"+(this.plan.next_id++);
             if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
             return rad;
+        },
+        add_fan_coil: function(r) {
+            var last = r.radiators.filter(function(q) { return q.model=='fancoil'; }).pop();
+            var rad = last ? M.clone(last) : default_fan_coil();
+            delete rad.place;
+            rad.id = "q"+(this.plan.next_id++);
+            if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
+            r.radiators.push(rad);
+            this.commit();
         },
         add_radiator: function(r) {
             r.radiators.push(this.new_radiator(r));
@@ -2124,6 +2140,7 @@ var app = Vue.createApp({
                         var old = r.radiators;
                         r.radiators = (cr.radiators||[]).map(function(rad, i) {
                             var q = { name: rad.name, heat50k: rad.heat50k, model: rad.model, m: rad.m, c: rad.c };
+                            if (rad.model=='fancoil') { delete q.heat50k; q.speed = rad.speed; q.wk = rad.wk; }
                             if (old[i]) { q.id = old[i].id; q.length = old[i].length; if (old[i].place) q.place = old[i].place; }
                             return q;
                         });

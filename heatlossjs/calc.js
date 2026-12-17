@@ -263,7 +263,22 @@ function calculate() {
 // =========================================
 function radiator_heat(rad, MWT, room_temperature) {
     if (rad.model=="linear") return rad.m * MWT + rad.c;
+    if (rad.model=="fancoil") return Math.max(fan_coil_wk(rad) * (MWT - room_temperature), 0);
     return rad.heat50k * Math.pow((MWT - room_temperature) / 50, 1.3);
+}
+
+// Fan coils: the fan keeps the air flow constant, so the output is close to proportional to the mean
+// water to room temperature difference. wk is the output in W/K at each fan speed, from a datasheet
+// rating: e.g 1460 W with 45/40 C water and 20 C air is 1460 / (42.5 - 20) = 64.9 W/K
+var FAN_SPEEDS = ["low","medium","high"];
+
+function fan_coil_wk(rad) {
+    return 1*(rad.wk || {})[rad.speed || "low"] || 0;
+}
+
+// A new fan coil. The example is an Olimpia Splendid Bi2 Smart S1 SL 600, from its 45/40 C ratings
+function default_fan_coil() {
+    return { name: "Fan coil 1159x579", model: "fancoil", speed: "low", wk: { low: 64.9, medium: 95.1, high: 115.6 } };
 }
 
 function ufh_heat(ufh, MWT, room_temperature) {

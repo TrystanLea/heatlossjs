@@ -69,6 +69,8 @@ var auto_sizer = (function() {
         return out;
     }
 
+    function is_fan_coil(rad) { return rad.model=="fancoil"; }
+
     function output(radiators, ufh, MWT, temperature) {
         var sum = 0;
         if (MWT<=temperature) return 0;
@@ -132,6 +134,11 @@ var auto_sizer = (function() {
                 var sill = op.kind=="door" ? 0 : WINDOW_HEAD-op.height;
                 if (sill < height/1000+BELOW+ABOVE-0.001) blocks.push([t-op.width/2, t+op.width/2]);
                 else windows.push(t);
+            });
+            // fan coils stay where they are
+            room.radiators.forEach(function(rad) {
+                var at = is_fan_coil(rad) && M.radiator_edge(room, rad), half = (rad.length>0 ? rad.length : 1)/2;
+                if (at && at.edge.i==e.i) blocks.push([at.t-half, at.t+half]);
             });
             blocks.sort(function(a, b) { return a[0]-b[0]; });
             var at = e.lo;
@@ -273,25 +280,27 @@ var auto_sizer = (function() {
         var rows = rooms.map(function(r) {
             var name = names[r.id], row = { room: r, included: included[r.id], radiators: r.radiators, need: need[name] ? need[name][basis] : 0 };
             if (row.included) {
-                var ufh = output([], r.ufh, MWT, r.temperature);
-                var target = row.need*(1+(1*settings.margin || 0)/100) - ufh;
+                // fan coils and underfloor heating are kept, radiators make up the rest
+                var coils = r.radiators.filter(is_fan_coil), added = [];
+                var target = row.need*(1+(1*settings.margin || 0)/100) - output(coils, r.ufh, MWT, r.temperature);
                 var dT = MWT-r.temperature;
-                row.radiators = [];
                 if (target>0.5 && dT>0) {
                     var c = choose(plan, r, target / Math.pow(dT/50, 1.3), combos, fitting);
-                    row.radiators = c.set.map(function(s, i) {
+                    added = c.set.map(function(s, i) {
                         return { name: radiator_name(s), heat50k: 1*s.heat50k, model: "pow", length: s.length/1000, place: place_on_plan(c.places[i]) };
                     });
                 }
-                row.price = row.radiators.reduce(function(sum, rad) { return sum+price_of(rad, sizes); }, 0);
+                row.radiators = coils.concat(added);
+                row.price = added.reduce(function(sum, rad) { return sum+price_of(rad, sizes); }, 0);
                 total.price += row.price;
-                total.radiators += row.radiators.length;
+                total.radiators += added.length;
                 // what is there now, for comparison: null once one has no price
-                r.radiators.forEach(function(rad) {
+                var current = r.radiators.filter(function(rad) { return !is_fan_coil(rad); });
+                current.forEach(function(rad) {
                     var p = price_of(rad, sizes);
                     total.current_price = p===null || total.current_price===null ? null : total.current_price+p;
                 });
-                total.current_radiators += r.radiators.length;
+                total.current_radiators += current.length;
             }
             row.output = output(row.radiators, r.ufh, MWT, r.temperature);
             row.short = row.included && row.output<row.need-0.5;

@@ -1,4 +1,4 @@
-<?php $v = 28; ?>
+<?php $v = 30; ?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -306,7 +306,7 @@
               <tr class="fp-total-row"><td colspan="3">Total</td><td class="num">{{ fmt(room_calc(selected_room).heat) }}</td></tr>
             </table>
 
-            <h4>Radiators <button class="fp-link" @click="add_radiator(selected_room)">+ Add</button></h4>
+            <h4>Radiators and fan coils <button class="fp-link" @click="add_radiator(selected_room)">+ Radiator</button> <button class="fp-link" @click="add_fan_coil(selected_room)">+ Fan coil</button></h4>
             <div v-for="(rad,i) in selected_room.radiators" :key="'rad'+i" class="fp-rad2">
               <div class="fp-rad">
                 <input type="text" v-model="rad.name" @change="on_radiator_name(rad)">
@@ -314,6 +314,10 @@
               </div>
               <div class="fp-rad">
                 <div class="fp-unit" v-if="!rad.model || rad.model=='pow'"><input type="number" step="10" v-model.number="rad.heat50k" @change="commit"><span>W at ΔT50</span></div>
+                <template v-else-if="rad.model=='fancoil'">
+                  <select v-model="rad.speed" @change="commit" title="Fan speed at design conditions" aria-label="Fan speed"><option v-for="s in ['low','medium','high']" :key="s" :value="s">{{ s }} fan</option></select>
+                  <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="rad.wk[rad.speed]" @change="commit"><span>W/K</span></div>
+                </template>
                 <button v-if="!radiator_rect(selected_room, rad)" class="fp-link fp-place" @click="start_place_radiator(selected_room, rad)" title="Not on the plan yet, click then click against a wall to place it">Place on plan</button>
                 <span class="fp-rad-out">{{ room_calc(selected_room).radiators[i] ? fmt(room_calc(selected_room).radiators[i].heat) : '' }} W</span>
               </div>
@@ -430,7 +434,7 @@
 
         <!-- Radiator -->
         <template v-else-if="selected_radiator">
-          <h3>Radiator</h3>
+          <h3>{{ selected_radiator.rad.model=='fancoil' ? 'Fan coil' : 'Radiator' }}</h3>
           <p class="fp-muted">In {{ selected_radiator.room.name }}<template v-if="room_calc(selected_radiator.room) && room_calc(selected_radiator.room).radiators[selected_radiator.index]">
             · {{ fmt(room_calc(selected_radiator.room).radiators[selected_radiator.index].heat) }} W at {{ plan.heating_MWT }}°C MWT</template></p>
           <div class="fp-field">
@@ -447,6 +451,16 @@
               <div class="fp-unit"><input type="number" step="0.1" min="0.2" v-model.number="selected_radiator.rad.length" @change="commit"><span>m</span></div>
             </div>
           </div>
+          <template v-if="selected_radiator.rad.model=='fancoil'">
+            <div class="fp-field"><label>Fan speed</label><select v-model="selected_radiator.rad.speed" @change="commit" title="Fan speed at design conditions" aria-label="Fan speed"><option v-for="s in ['low','medium','high']" :key="s" :value="s">{{ s }} fan</option></select></div>
+            <div class="fp-grid2">
+              <div class="fp-field" v-for="s in ['low','medium','high']" :key="s">
+                <label>Output, {{ s }} fan</label>
+                <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="selected_radiator.rad.wk[s]" @change="commit"><span>W/K</span></div>
+              </div>
+            </div>
+            <p class="fp-muted">W per degree between the mean water and the room: the datasheet output divided by that difference. 1460 W with 45/40°C water and 20°C air is 1460 / 22.5 = 64.9 W/K.</p>
+          </template>
           <div class="fp-buttons">
             <button @click="unplace_radiator(selected_radiator.rad); sel={kind:'room', id:selected_radiator.room.id}">Take off plan</button>
             <button class="danger" @click="delete_selection">Delete</button>
@@ -764,7 +778,7 @@
             <p class="fp-muted">The heat loss of rooms without emitters is added to the rooms next to them.</p>
             <flow-uplift v-if="calc.ventilation_method=='en12831'" :flow="sizing.flow" :design="plan.sizing.flow" :rooms="plan.rooms"></flow-uplift>
             <button class="primary" @click="apply_sizing">Apply to the plan</button>
-            <p class="fp-muted">Replaces the radiators in the ticked rooms and sets the mean water temperature to {{ fmt(sizing.MWT,1) }}°C and the flow rate to {{ fmt(sizing.flow_rate,1) }} L/min. Undo puts them back.</p>
+            <p class="fp-muted">Replaces the radiators in the ticked rooms, keeps their fan coils, and sets the mean water temperature to {{ fmt(sizing.MWT,1) }}°C and the flow rate to {{ fmt(sizing.flow_rate,1) }} L/min. Undo puts them back.</p>
           </template>
         </div>
 
@@ -778,7 +792,7 @@
                 <td :class="['num', g.output>=g.heat-1 ? 'ok' : 'short']"><b>{{ fmt(g.output) }}</b></td>
                 <td class="num">{{ fmt(g.heat) }}</td>
               </tr>
-              <tr v-for="e in g.emitters" :key="e.key" @click="e.rad ? goto_radiator(g.room, e.rad) : goto_room(g.room)" :title="e.rad ? 'Select this radiator' : 'Select this room'">
+              <tr v-for="e in g.emitters" :key="e.key" @click="e.rad ? goto_radiator(g.room, e.rad) : goto_room(g.room)" :title="e.rad ? 'Select this emitter' : 'Select this room'">
                 <td class="fp-emitters-name">{{ e.name }} <small class="fp-muted" v-if="e.note">{{ e.note }}</small></td>
                 <td class="num">{{ e.heat50k>0 ? fmt(e.heat50k) : '-' }}</td>
                 <td class="num">{{ e.heat===null ? '-' : fmt(e.heat) }}</td>
@@ -800,9 +814,9 @@
           </template>
 
           <template v-if="radiator_schedule.length">
-            <h4>Radiator quantities</h4>
+            <h4>Emitter quantities</h4>
             <table class="fp-table">
-              <tr><th>Radiator</th><th class="num">W at ΔT50</th><th class="num">Quantity</th></tr>
+              <tr><th>Emitter</th><th class="num">W at ΔT50</th><th class="num">Quantity</th></tr>
               <tr v-for="s in radiator_schedule" :key="s.key"><td>{{ s.name }}</td><td class="num">{{ s.heat50k>0 ? fmt(s.heat50k) : '-' }}</td><td class="num">{{ s.count }}</td></tr>
               <tr class="fp-total-row"><td colspan="2">Total</td><td class="num">{{ radiator_schedule.reduce(function(n,s){ return n+s.count; }, 0) }}</td></tr>
             </table>

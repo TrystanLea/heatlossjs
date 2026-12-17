@@ -322,7 +322,8 @@ td.short { color: var(--short); }
 .fp-h4-right { margin-left: auto; }
 .fp-breakdown td:nth-child(2) { white-space: nowrap; }
 .fp-rad2 { border-bottom: 1px solid #f0f2f4; margin-bottom: 8px; }
-.fp-rad2 .fp-rad-out { margin-left: auto; }
+.fp-rad2 .fp-rad-out { margin-left: auto; white-space: nowrap; }
+.fp-rad2 .fp-rad select { width: auto; flex: 0 1 auto; }
 
 /* Collapsible sections in the Building tab */
 .fp-section { border-top: 1px solid var(--line); }

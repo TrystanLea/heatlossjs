@@ -411,7 +411,7 @@ var floorplan_model = (function () {
         if (!size) return name;
         var type = /\b(K[123]|P\+|P1)(?![\w+])/i.exec(name);
         var number = /\b(?:type|t)\s*(11|21|22|33)\b/i.exec(name);
-        var t = type ? type[1].toUpperCase() : (number ? { 11: "K1", 21: "P+", 22: "K2", 33: "K3" }[number[1]] : "");
+        var t = /fan.?coil/i.test(name) ? "Fan coil" : type ? type[1].toUpperCase() : (number ? { 11: "K1", 21: "P+", 22: "K2", 33: "K3" }[number[1]] : "");
         return (t ? t+" " : "")+size[1]+"x"+size[2];
     }
 

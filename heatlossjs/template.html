@@ -351,6 +351,11 @@
               <input type="text" v-model.number="radiator.heat50k" @change="update" @focus="focus" style="width:50px">
               <span class="unit">W @ 50k</span>
             </div>
+            <div v-else-if="radiator.model=='fancoil'">
+              <input type="text" v-model.number="radiator.wk[radiator.speed]" @change="update" @focus="focus" style="width:50px">
+              <span class="unit">W/K</span>
+              <select v-model="radiator.speed" @change="update"><option v-for="s in ['low','medium','high']" :value="s">{{ s }} fan</option></select>
+            </div>
             <div v-else>              
               <i style="font-size:12px">Edit in JSON object</i>
             </div> 
