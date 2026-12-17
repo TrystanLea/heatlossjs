@@ -2159,7 +2159,7 @@ var app = Vue.createApp({
                 alert("Could not hand the plan over to the table view, use Save and then Open there instead");
                 return;
             }
-            window.open("index.php?load=floorplan", "_blank");
+            window.open("index.html?load=floorplan", "_blank");
         }
     }
 });
