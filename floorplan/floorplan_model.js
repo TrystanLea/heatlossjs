@@ -520,7 +520,7 @@ var floorplan_model = (function () {
         var missing = {};
         function type_or_default(t, fallback) {
             if (t && config.element_type[t]!=undefined) return t;
-            if (t && !missing[t]) { missing[t] = true; warnings.push("Element type \""+t+"\" no longer exists, using a default"); }
+            if (t && !missing[t]) { missing[t] = true; warnings.push("Element type \""+t+"\" does not exist, using a default"); }
             if (config.element_type[fallback]!=undefined) return fallback;
             if (fallback && !missing[fallback]) { missing[fallback] = true; warnings.push("Default element type \""+fallback+"\" no longer exists"); }
             return first_type;
@@ -904,7 +904,7 @@ var floorplan_model = (function () {
                 var t = opening_along(op, w, w.dist);
                 return t!==null && t>=w.lo-EPS && t<=w.hi+EPS;
             });
-            if (!on_unheated) warnings.push("A "+(op.kind||"window")+" is not on a wall and is ignored");
+            if (!on_unheated) warnings.push("A "+(op.kind||"window")+" ("+op.id+", "+((level_by_id[op.level] || {}).name || op.level)+" at "+round(op.x,2)+", "+round(op.y,2)+") is not on a wall and is ignored");
         });
 
         return { config: config, walls: walls, info: info, names: names, warnings: warnings };

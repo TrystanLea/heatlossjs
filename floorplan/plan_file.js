@@ -170,10 +170,49 @@ var plan_file = (function() {
     // ----------------------------------------------------------------------------------------
     // Results
     // ----------------------------------------------------------------------------------------
+    // Mistakes in a file that the editor can't make, and that quietly change the result
+    function mistakes(plan, a) {
+        var out = [], by = {};
+        plan.rooms.forEach(function(r) {
+            by[r.id] = r;
+            for (var i in r.edges) {
+                if (!(i>=0 && i<r.points.length)) out.push(a.names[r.id]+' has settings for edge '+i+', its edges are 0 to '+(r.points.length-1));
+                var b = (r.edges[i] || {}).boundary;
+                if (b && plan.T[b]===undefined) out.push(a.names[r.id]+' edge '+i+' has the boundary "'+b+'", which is not in "T": outside is used');
+            }
+            ['floor','ceiling'].forEach(function(k) {
+                var b = (r[k] || {}).boundary;
+                if (b && plan.T[b]===undefined) out.push(a.names[r.id]+' '+k+' has the boundary "'+b+'", which is not in "T" and is ignored');
+            });
+            r.extra.forEach(function(x) {
+                if (x.boundary && plan.T[x.boundary]===undefined) out.push(a.names[r.id]+' has an extra element with the boundary "'+x.boundary+'", which is not in "T": outside is used');
+            });
+            r.radiators.forEach(function(rad) {
+                if (rad.place && !M.radiator_edge(r, rad)) out.push(a.names[r.id]+': the place of "'+rad.name+'" is not on the inside face of a wall of the room. It is not drawn, but counts');
+            });
+        });
+        var openings = {};
+        plan.openings.forEach(function(op) { openings[op.id] = op; });
+        var seen = {};
+        a.walls.forEach(function(w) {
+            var edge = M.edges(by[w.room].points)[w.edge], spans = [];
+            w.openings.forEach(function(id) {
+                if (seen[id]) return;
+                seen[id] = true;
+                var op = openings[id], t = M.along(w, op.x, op.y), lo = t-op.width/2, hi = t+op.width/2;
+                var what = "The "+(op.kind || "window")+" "+id+" ("+a.names[w.room]+" edge "+w.edge+")";
+                if (lo<edge.lo-0.05 || hi>edge.hi+0.05) out.push(what+" goes past the end of its wall");
+                spans.forEach(function(s) { if (Math.min(hi, s.hi)-Math.max(lo, s.lo)>0.05) out.push(what+" overlaps "+s.id+", both are counted"); });
+                spans.push({ id: id, lo: lo, hi: hi });
+            });
+        });
+        return out;
+    }
+
     // Uses the global config of calc.js
     function report(plan) {
         var a = M.analyse(plan);
-        var warnings = a.warnings.slice();
+        var warnings = a.warnings.concat(mistakes(plan, a));
         var hidden = wall_check.warnings(wall_check.hidden_walls(plan, a), a.names, true);
         if (hidden.length) warnings = warnings.concat(hidden, "For walls that are closed in: draw the room that is missing, raise \"wall_gap\" if it is a wall between two rooms, "+
             "or if it is solid, e.g. a chimney breast, give the edge a \"boundary\" with a temperature in \"T\" close to the room's");

@@ -55,12 +55,15 @@ It stops when its window is closed. In a browser tab, stop it from the terminal,
 
 #### Working on a file, with an AI agent or other programs
 
+To design a house with an agent such as Claude Code, start it in a folder with your drawings and ask, for example: *Run `heatlossjs guide`, then work out the heat loss of this house from the drawings.* The guide tells it how to go about it, the file format, what to ask you and to keep a list of its assumptions.
+
 `heatlossjs house.json` opens a window on a file. Changes made in the window are saved to the file, and changes made to the file by another program show in the window straight away, so you can design by talking to an agent such as Claude Code and see and adjust the plan as it goes. If both change it at the same time you are asked which version to keep. Undo works on changes from either side.
 
     heatlossjs new house.json           make a file with an empty plan
     heatlossjs house.json               open a window on it, and return
     heatlossjs calc house.json          heat loss, emitters, performance and warnings
     heatlossjs calc house.json -json    all the figures, as JSON
+    heatlossjs guide                    instructions for AI agents
     heatlossjs image house.json         picture of every floor, to house-plan.png
 
 `calc` uses the same calculation as the web app. These files hold only the plan, under a `floorplan` key: a file from *Save* also has the generated calculation, which is removed at the first change. Use *Save a copy* for a file that opens in the table view.

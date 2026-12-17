@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -19,9 +20,18 @@ heatlossjs new house.json      make a file with an empty plan
 heatlossjs calc house.json     heat loss, emitters and warnings. With -json for all the figures.
 heatlossjs image house.json    picture of the plan, to house-plan.png or the .png named after it.
                                With -floor "Ground floor" for one floor, -edges to number the walls.
+heatlossjs guide               how to design a house with these commands, for AI agents
 
 Options
 `
+
+//go:embed guide.md
+var guide string
+
+func guideCommand(w io.Writer, args []string) error {
+	_, err := io.WriteString(w, guide)
+	return err
+}
 
 // Parses flags before, between and after the other arguments, which it returns
 func parseArgs(flags *flag.FlagSet, args []string) ([]string, error) {
@@ -102,7 +112,7 @@ func newCommand(w io.Writer, args []string) error {
 		err = cerr
 	}
 	if err == nil {
-		fmt.Fprintln(w, "Made "+path)
+		fmt.Fprintln(w, "Made "+path+"\nAI agents: read \"heatlossjs guide\" before working on it")
 	}
 	return err
 }

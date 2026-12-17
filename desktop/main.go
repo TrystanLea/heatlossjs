@@ -62,6 +62,8 @@ func start(args []string) error {
 		switch args[0] {
 		case "calc":
 			command = calcCommand
+		case "guide":
+			command = guideCommand
 		case "image":
 			command = imageCommand
 		case "new":

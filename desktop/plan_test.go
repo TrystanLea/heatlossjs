@@ -83,6 +83,31 @@ func TestCalcErrors(t *testing.T) {
 	}
 }
 
+// Mistakes that still give a result are in the warnings
+func TestCalcWarnings(t *testing.T) {
+	text := smallHouse
+	for old, new := range map[string]string{
+		`"temperature": 18`: `"temperature": 18, "edges": {"7": {}, "1": {"boundary": "garden"}}`,
+		`"heat50k": 2051`:   `"heat50k": 2051, "place": {"x": 2, "y": 2, "axis": "h"}`,
+		`"openings": [`: `"openings": [
+			{"id": "wide", "level": "L1", "kind": "window", "x": 6, "y": 0, "axis": "h", "width": 3, "height": 1},
+			{"id": "twice", "level": "L1", "kind": "window", "x": 2, "y": 0, "axis": "h", "width": 1, "height": 1},
+			{"id": "loose", "level": "L1", "kind": "window", "x": 2, "y": -0.15, "axis": "h", "width": 1, "height": 1},`,
+	} {
+		text = strings.Replace(text, old, new, 1)
+	}
+	var out strings.Builder
+	if err := calcCommand(&out, []string{writeTemp(t, text)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"settings for edge 7", `boundary "garden"`, "is not on the inside face", "window wide (Hall edge",
+		"overlaps twice", "(loose, Ground floor at 2, -0.15) is not on a wall"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.String())
+		}
+	}
+}
+
 func TestNew(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "my house.json")
 	if err := newCommand(io.Discard, []string{path}); err != nil {
@@ -244,5 +269,31 @@ func TestImage(t *testing.T) {
 	}
 	if err := imageCommand(io.Discard, []string{path, path}); err == nil {
 		t.Error("made a picture over the plan")
+	}
+}
+
+// The example in the guide is a plan that works, with only radiators missing upstairs and in the hall
+func TestGuide(t *testing.T) {
+	var out strings.Builder
+	if err := guideCommand(&out, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(out.String(), "```json\n")
+	example, _, ok := strings.Cut(rest, "```")
+	if !ok {
+		t.Fatal("no example")
+	}
+	out.Reset()
+	if err := calcCommand(&out, []string{writeTemp(t, example), "-json"}); err != nil {
+		t.Fatal(err)
+	}
+	var r struct{ Warnings []string }
+	if err := json.Unmarshal([]byte(out.String()), &r); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range r.Warnings {
+		if !strings.Contains(w, "emitters") {
+			t.Error(w)
+		}
 	}
 }

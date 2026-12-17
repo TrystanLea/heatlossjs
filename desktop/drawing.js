@@ -115,14 +115,16 @@ function plan_drawing(plan, floor, edges) {
         });
         openings.forEach(function(op) {
             var rect = M.opening_rect(op, M.opening_host(op, walls));
+            used.openings = true;
             if (rect) { polygon(poly(rect), op.kind=='door' ? [168,100,42] : [63,167,224]); return; }
             var d = M.opening_dir(op), l = op.width/2;   // not on a wall
-            line(sx(op.x-d[0]*l), sy(op.y-d[1]*l), sx(op.x+d[0]*l), sy(op.y+d[1]*l), 5, [255,0,0]);
+            used.loose = true;
+            line(sx(op.x-d[0]*l), sy(op.y-d[1]*l), sx(op.x+d[0]*l), sy(op.y+d[1]*l), 7, [255,0,0]);
         });
         rooms.forEach(function(r) {
             r.radiators.forEach(function(rad) {
                 var rect = M.radiator_rect(r, rad, 0.1);
-                if (rect) polygon(poly(rect), [201,42,42]);
+                if (rect) { polygon(poly(rect), [120,20,90]); used.radiators = true; }
             });
         });
         // Number of an edge, inside the room
@@ -177,7 +179,9 @@ function plan_drawing(plan, floor, edges) {
         kx += l;
     }
     WALLS.forEach(function(s) { if (used[s[0]]) key(s[2], s[1]); });
-    if (plan.openings.length) { key("window", [63,167,224]); key("door", [168,100,42]); }
+    if (used.openings) { key("window", [63,167,224]); key("door", [168,100,42]); }
+    if (used.loose) key("window or door not on a wall, ignored", [255,0,0]);
+    if (used.radiators) key("radiator", [120,20,90]);
     [10,50,100].forEach(function(v) { key(v+" W/m²", M.heat_colour(v/MAX_WM2)); });
 
     return { width: Math.ceil(width), height: Math.ceil(height), shapes: shapes, floors: levels.length, hidden: hidden.length };
