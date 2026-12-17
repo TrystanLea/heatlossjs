@@ -17,7 +17,8 @@ const usage = `heatlossjs                     open the floor plan builder
 heatlossjs house.json          open a window on a file. Changes made in the window are saved
                                to the file, and changes to the file show in the window.
 heatlossjs new house.json      make a file with an empty plan
-heatlossjs calc house.json     heat loss, emitters and warnings. With -json for all the figures.
+heatlossjs calc house.json     heat loss, emitters and warnings. With -rooms for what each room
+                               loses heat through, -json for all the figures.
 heatlossjs image house.json    picture of the plan, to house-plan.png or the .png named after it.
                                With -floor "Ground floor" for one floor, -edges to number the walls.
 heatlossjs guide               how to design a house with these commands, for AI agents
@@ -66,12 +67,13 @@ func readPlan(e *engine, path string) ([]byte, error) {
 func calcCommand(w io.Writer, args []string) error {
 	flags := flag.NewFlagSet("calc", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "all the figures, as JSON")
+	byRoom := flags.Bool("rooms", false, "with what each room loses heat through")
 	rest, err := parseArgs(flags, args)
 	if err != nil {
 		return err
 	}
 	if len(rest) != 1 {
-		return errors.New("usage: heatlossjs calc house.json [-json]")
+		return errors.New("usage: heatlossjs calc house.json [-rooms] [-json]")
 	}
 	e, err := newEngine()
 	if err != nil {
@@ -81,7 +83,7 @@ func calcCommand(w io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	out, err := e.call("command_calc", string(data), *asJSON)
+	out, err := e.call("command_calc", string(data), *asJSON, *byRoom)
 	if err != nil {
 		return err
 	}

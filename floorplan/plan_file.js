@@ -188,7 +188,13 @@ var plan_file = (function() {
                 if (x.boundary && plan.T[x.boundary]===undefined) out.push(a.names[r.id]+' has an extra element with the boundary "'+x.boundary+'", which is not in "T": outside is used');
             });
             r.radiators.forEach(function(rad) {
-                if (rad.place && !M.radiator_edge(r, rad)) out.push(a.names[r.id]+': the place of "'+rad.name+'" is not on the inside face of a wall of the room. It is not drawn, but counts');
+                var at = M.radiator_edge(r, rad);
+                if (rad.place && !at) out.push(a.names[r.id]+': the place of "'+rad.name+'" is not on the inside face of a wall of the room. It is not drawn, but counts');
+                if (at) plan.openings.forEach(function(op) {
+                    if (op.kind!='door' || op.level!=r.level) return;
+                    var t = M.opening_along(op, at.edge, Math.max(1*plan.wall_gap || 0, 0));
+                    if (t!==null && Math.abs(t-at.t) < (1*op.width+rad.length)/2-0.02) out.push(a.names[r.id]+': "'+rad.name+'" is across the door '+op.id);
+                });
             });
         });
         var openings = {};
@@ -207,6 +213,26 @@ var plan_file = (function() {
             });
         });
         return out;
+    }
+
+    // What the heat is lost through, largest first. room: of the calculated config, or leave out for the
+    // building, which leaves out what rooms lose to each other as it adds up to nothing.
+    function breakdown(cfg, room) {
+        var rows = {};
+        (room ? [room] : Object.keys(cfg.rooms).map(function(z) { return cfg.rooms[z]; })).forEach(function(rc) {
+            rc.elements.forEach(function(e) {
+                if (!e || (!room && cfg.rooms[e.boundary]!==undefined)) return;
+                var el = cfg.elements[e.id], key = JSON.stringify([el.type, e.boundary]);
+                var row = rows[key] || (rows[key] = { type: el.type, boundary: e.boundary, uvalue: 1*el.uvalue, area_m2: 0, heat_loss_W: 0 });
+                row.area_m2 += el.A;
+                row.heat_loss_W += e.heat;
+            });
+        });
+        return Object.keys(rows).map(function(k) { return rows[k]; }).sort(function(a, b) { return b.heat_loss_W-a.heat_loss_W; }).map(function(row) {
+            row.area_m2 = M.round(row.area_m2, 2);
+            row.heat_loss_W = M.round(row.heat_loss_W, 0);
+            return row;
+        }).filter(function(row) { return row.area_m2>=0.05 || row.heat_loss_W!=0; });   // slivers where rooms do not quite line up
     }
 
     // Uses the global config of calc.js
@@ -243,6 +269,7 @@ var plan_file = (function() {
                 heat_loss_W: r(rc.heat, 0),
                 fabric_W: r(rc.heat-rc.infiltration_heat, 0),
                 ventilation_W: r(rc.infiltration_heat, 0),
+                elements: breakdown(cfg, rc),
                 emitter_output_W: r(rc.total_heat_output, 0),
                 // includes a share of the heat loss of rooms next to it without emitters
                 emitters_needed_W: flow ? r(flow[basis+"_heat"], 0) : null,
@@ -275,6 +302,7 @@ var plan_file = (function() {
                 heat_loss_W: r(h.building_heatloss, 0),
                 heat_loss_W_per_m2: h.total_area>0 ? r(h.building_heatloss/h.total_area, 1) : null,
                 ventilation_W: r(en ? h.ventilation_heat_zone : h.ventilation_heat, 0),
+                elements: breakdown(cfg),
                 heated_area_m2: r(h.total_area, 1),
                 space_heating_kWh: r(h.kwh, 0)
             },
@@ -295,8 +323,8 @@ var plan_file = (function() {
         };
     }
 
-    // The report as text
-    function report_text(x) {
+    // The report as text. by_room: with what each room loses heat through
+    function report_text(x, by_room) {
         function pad(s, n, right) { s = s===null || s===undefined ? "-" : String(s); while (s.length<n) s = right ? " "+s : s+" "; return s; }
         function dp(v, n) { return v===null ? "-" : v.toFixed(n); }
         var out = [], b = x.building, h = x.heating;
@@ -311,6 +339,16 @@ var plan_file = (function() {
         } else {
             out.push("Emitters          none yet");
         }
+        function table(title, elements, ventilation) {
+            var rows = elements.concat({ type: "Ventilation", boundary: "", uvalue: null, area_m2: null, heat_loss_W: ventilation });
+            var w1 = rows.reduce(function(m, e) { return Math.max(m, e.type.length); }, title.length)+2;
+            var w2 = rows.reduce(function(m, e) { return Math.max(m, e.boundary.length); }, 2)+2;
+            out.push("", pad(title,w1)+pad("To",w2)+pad("U",6,true)+pad("m2",8,true)+pad("Loss W",9,true));
+            rows.forEach(function(e) {
+                out.push(pad(e.type,w1)+pad(e.boundary,w2)+(e.uvalue===null ? pad("",14) : pad(dp(e.uvalue,2),6,true)+pad(dp(e.area_m2,1),8,true))+pad(dp(e.heat_loss_W,0),9,true));
+            });
+        }
+        table("Building", b.elements, b.ventilation_W);
         if (x.rooms.length) {
             var w = x.rooms.reduce(function(m, r) { return Math.max(m, r.name.length); }, 4)+2;
             out.push("", pad("Room",w)+pad("C",6,true)+pad("m2",8,true)+pad("Loss W",9,true)+(h ? pad("Needed W",10,true)+pad("Output W",10,true)+pad("Flow C",8,true) : ""));
@@ -320,6 +358,7 @@ var plan_file = (function() {
             });
             if (h) out.push("", "Needed: with a share of the loss of neighbouring rooms without emitters. Flow: the flow temperature that gives it.");
         }
+        if (by_room) x.rooms.forEach(function(r) { table(r.name, r.elements, r.ventilation_W); });
         if (x.warnings.length) {
             out.push("", "Warnings");
             x.warnings.forEach(function(w) { out.push("- "+w); });

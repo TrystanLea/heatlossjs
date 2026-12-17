@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -40,7 +41,12 @@ func TestCalc(t *testing.T) {
 	}
 	var r struct {
 		Building struct {
-			HeatLoss float64 `json:"heat_loss_W"`
+			HeatLoss    float64 `json:"heat_loss_W"`
+			Ventilation float64 `json:"ventilation_W"`
+			Elements    []struct {
+				Type     string
+				HeatLoss float64 `json:"heat_loss_W"`
+			}
 		}
 		Rooms []struct {
 			Name     string
@@ -57,6 +63,25 @@ func TestCalc(t *testing.T) {
 	//   wall to hall 4*2.4*1.7*2 = 32.6, air 0.33*0.5*48*23 = 182.2. Total 678.7
 	if len(r.Rooms) != 2 || r.Rooms[0].Name != "Living" || r.Rooms[0].HeatLoss != 679 {
 		t.Errorf("got %+v", r.Rooms)
+	}
+	sum := r.Building.Ventilation
+	for _, e := range r.Building.Elements {
+		sum += e.HeatLoss
+	}
+	if math.Abs(sum-r.Building.HeatLoss) > 3 {
+		t.Errorf("the breakdown adds up to %v of %v", sum, r.Building.HeatLoss)
+	}
+}
+
+func TestBreakdown(t *testing.T) {
+	var out strings.Builder
+	if err := calcCommand(&out, []string{writeTemp(t, smallHouse), "-rooms"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"\nBuilding ", "\nLiving ", "\nHall "} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.String())
+		}
 	}
 }
 
@@ -88,10 +113,11 @@ func TestCalcWarnings(t *testing.T) {
 	text := smallHouse
 	for old, new := range map[string]string{
 		`"temperature": 18`: `"temperature": 18, "edges": {"7": {}, "1": {"boundary": "garden"}}`,
-		`"heat50k": 2051`:   `"heat50k": 2051, "place": {"x": 2, "y": 2, "axis": "h"}`,
+		`"heat50k": 2051`:   `"heat50k": 2051, "place": {"x": 2, "y": 2, "axis": "h"}}, {"name": "K1", "heat50k": 500, "place": {"x": 5, "y": 2.5, "axis": "v"}`,
 		`"openings": [`: `"openings": [
 			{"id": "wide", "level": "L1", "kind": "window", "x": 6, "y": 0, "axis": "h", "width": 3, "height": 1},
 			{"id": "twice", "level": "L1", "kind": "window", "x": 2, "y": 0, "axis": "h", "width": 1, "height": 1},
+			{"id": "inside", "level": "L1", "kind": "door", "x": 5.1, "y": 2, "axis": "v", "width": 0.8, "height": 2},
 			{"id": "loose", "level": "L1", "kind": "window", "x": 2, "y": -0.15, "axis": "h", "width": 1, "height": 1},`,
 	} {
 		text = strings.Replace(text, old, new, 1)
@@ -101,7 +127,7 @@ func TestCalcWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"settings for edge 7", `boundary "garden"`, "is not on the inside face", "window wide (Hall edge",
-		"overlaps twice", "(loose, Ground floor at 2, -0.15) is not on a wall"} {
+		"overlaps twice", "across the door inside", "(loose, Ground floor at 2, -0.15) is not on a wall"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}

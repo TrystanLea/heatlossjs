@@ -62,6 +62,7 @@ To design a house with an agent such as Claude Code, start it in a folder with y
     heatlossjs new house.json           make a file with an empty plan
     heatlossjs house.json               open a window on it, and return
     heatlossjs calc house.json          heat loss, emitters, performance and warnings
+    heatlossjs calc house.json -rooms   also what each room loses heat through
     heatlossjs calc house.json -json    all the figures, as JSON
     heatlossjs guide                    instructions for AI agents
     heatlossjs image house.json         picture of every floor, to house-plan.png

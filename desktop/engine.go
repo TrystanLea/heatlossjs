@@ -33,12 +33,12 @@ function open_file(src) {
 	return { plan: plan_file.read(contents), generated: plan_file.has_generated(contents) };
 }
 function command_check(src) { open_file(src); return ""; }
-function command_calc(src, as_json) {
+function command_calc(src, as_json, by_room) {
 	var file = open_file(src);
 	var report = plan_file.report(file.plan);
 	if (file.generated) report.warnings.push("This file has settings, rooms or radiators outside \"floorplan\", which are used over those inside it. " +
 		"To edit the plan directly, first remove every key except \"floorplan\", or make a change with the file open in heatlossjs");
-	return as_json ? JSON.stringify(report, null, 2)+"\n" : plan_file.report_text(report);
+	return as_json ? JSON.stringify(report, null, 2)+"\n" : plan_file.report_text(report, by_room);
 }
 function command_image(src, floor, edges) {
 	return JSON.stringify(plan_drawing(open_file(src).plan, floor, edges));

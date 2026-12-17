@@ -6,7 +6,9 @@ You draw the house as a plan in a JSON file. heatlossjs works out the walls, flo
 
     heatlossjs new house.json           make a file with an empty plan
     heatlossjs house.json               open a window on it for the user, and return
-    heatlossjs calc house.json          heat loss, emitters and warnings (-json for all the figures)
+    heatlossjs calc house.json          heat loss, emitters and warnings 
+        -rooms                          with what each room loses heat through
+        -json                           all the figures
     heatlossjs image house.json         picture of every floor, to house-plan.png
         -floor "Ground floor"           one floor, larger
         -edges                          with the number of every wall
@@ -52,6 +54,7 @@ All lengths are metres and areas m². `x` goes right and `y` goes **down**. All 
       "Wall:Party": { "uvalue": 0.5 },
       "Window:Double": { "uvalue": 2.8 },
       "Door": { "uvalue": 2.0 },
+      "Door:Internal": { "uvalue": 2.0 },
       "Floor:Solid": { "uvalue": 0.7 },
       "Floor:Intermediate": { "uvalue": 1.7 },
       "Floor:Exposed": { "uvalue": 0.5 },
@@ -88,7 +91,8 @@ All lengths are metres and areas m². `x` goes right and `y` goes **down**. All 
     "openings": [
       { "id": "o1", "level": "L1", "kind": "window", "x": 2, "y": 0, "axis": "h", "width": 1.8, "height": 1.2 },
       { "id": "o2", "level": "L1", "kind": "door", "x": 7, "y": 2, "axis": "v", "width": 0.9, "height": 2.1 },
-      { "id": "o3", "level": "L2", "kind": "window", "x": 3.5, "y": 4, "axis": "h", "width": 1.8, "height": 1.2 }
+      { "id": "o3", "level": "L2", "kind": "window", "x": 3.5, "y": 4, "axis": "h", "width": 1.8, "height": 1.2 },
+      { "id": "o4", "level": "L1", "kind": "door", "x": 5, "y": 2, "axis": "v", "width": 0.8, "height": 2.0, "type": "Door:Internal" }
     ],
     "assumptions": [
       "Outside walls: cavity, taken as filled (0.55). Not confirmed, about 1.5 if it is not filled"
@@ -116,7 +120,7 @@ All lengths are metres and areas m². `x` goes right and `y` goes **down**. All 
 
 **Floors and ceilings** come from the overlap between floors: ground under the lowest, shared with the rooms above and below, and roof or exposed floor over what is left. Floor over an unheated room is `floor_exposed` too, at the `unheated` temperature. To change them for a room use `"floor": { "type": "...", "boundary": "..." }` and `"ceiling": { ... }`, both keys optional. They do not apply to parts with a heated room below or above, so for an extension that is half under bedrooms and half under a flat roof just set the flat roof as the ceiling type. There is one type for each. If a room has two, e.g. part old and part new slab, use the area weighted average U-value, in a type named for it.
 
-**openings**: `x`, `y` is the middle of the window or door and has to be **on the inside face of the wall**, the line between two `points` of the room. Put in the middle of an outside wall, it is ignored with a warning. For a wall between two rooms either face will do. `axis` is `"h"` for a wall along x and `"v"` for a wall along y. For a wall at an angle leave out `axis` and give `"dir": [dx, dy]`, a vector of length 1 along it. `type` is a key of `element_type`, or leave it out for the default. Use a window type for glazed doors. Internal doors can be left out. The opening's area is taken off its wall.
+**openings**: `x`, `y` is the middle of the window or door and has to be **on the inside face of the wall**, the line between two `points` of the room. Put in the middle of an outside wall, it is ignored with a warning. For a wall between two rooms either face will do. `axis` is `"h"` for a wall along x and `"v"` for a wall along y. For a wall at an angle leave out `axis` and give `"dir": [dx, dy]`, a vector of length 1 along it. `type` is a key of `element_type`, or leave it out for the default. Use a window type for glazed doors. Include internal doors where the drawings show them, with a `type` of their own as in the example: the heat through them is small, but radiators must not go across them, and *Auto size radiators* keeps clear of them. The opening's area is taken off its wall.
 
 **extra** on a room is for what the plan can't show: `[{ "type": "Rooflight", "area": 1.2, "boundary": "external" }]`. It is added to the heat loss without reducing anything, so for a roof light use the difference between its U-value and the roof's.
 
@@ -189,6 +193,7 @@ Typical `heat50k` of type 22 (K2) radiators 600 mm high, by length in mm: 400: 6
 - `calc` gives no warnings that you can't explain.
 - You have looked at the latest `image` of every floor, against the drawings.
 - The total is plausible: in W/m², very roughly 80 to 120 for an uninsulated old house, 40 to 70 for a typical improved one and 10 to 30 for a new or very well insulated one. If it is not, look for the reason.
+- The areas and U-values in the *Building* table of `calc` are what you meant: total window area, roof and ground floor area, and nothing left on a default you did not choose.
 - No room stands out from similar ones without a reason.
 
 Then tell the user the heat loss and flow temperature, the rooms that set it, the assumptions that matter most with their effect in W, and the questions still open. This is a design aid: the installer is responsible for checking it against the building.
