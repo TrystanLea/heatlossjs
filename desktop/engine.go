@@ -18,8 +18,8 @@ type engine struct{ vm *goja.Runtime }
 
 // In the order that floorplan.html loads them
 var scripts = []string{
-	"heatlossjs/calc.js", "floorplan/floorplan_model.js", "floorplan/auto_sizer.js",
-	"floorplan/wall_check.js", "floorplan/plan_file.js",
+	"heatlossjs/ufh.js", "heatlossjs/calc.js", "floorplan/floorplan_model.js", "floorplan/auto_sizer.js",
+	"floorplan/ufh_designer.js", "floorplan/wall_check.js", "floorplan/plan_file.js",
 }
 
 //go:embed drawing.js

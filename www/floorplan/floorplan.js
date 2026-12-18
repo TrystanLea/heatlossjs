@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, radiator_library.js, wall_check.js, plan_file.js, live_file.js
+// Requires: vue 3, ufh.js, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, ufh_designer.js, radiator_library.js, wall_check.js, plan_file.js, live_file.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -93,6 +93,8 @@ var app = Vue.createApp({
         file: live_id ? { name: "", state: "saving", message: "" } : null,
         tab: 'details',
         show_sizer: false,
+        show_ufh: false,
+        ufh_room: null,     // id of the room with its section shown in the underfloor heating design
         prices_date: auto_sizer.PRICES_DATE,
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
@@ -351,7 +353,7 @@ var app = Vue.createApp({
                     return { key: 'r'+i, rad: rad, name: rad.name || (coil ? "Fan coil" : "Radiator"), heat50k: coil || rad.model=='linear' ? null : rad.heat50k,
                              heat: heat(rc.radiators[i]), note: notes.join(", ") };
                 }).concat(room.ufh.map(function(u, i) {
-                    return { key: 'u'+i, name: "Underfloor heating", heat50k: null, heat: heat(rc.ufh[i]), note: u.area+" m²" };
+                    return { key: 'u'+i, name: "Underfloor heating", heat50k: null, heat: heat(rc.ufh[i]), note: u.area+" m², "+u.spacing+" mm spacing" };
                 }));
                 list.push({ room: room, emitters: emitters, output: rc.total_heat_output, heat: need[room.id]!==undefined ? need[room.id] : rc.heat });
             });
@@ -413,6 +415,22 @@ var app = Vue.createApp({
             JSON.stringify(this.plan);
             var plan = Vue.toRaw(this.plan);
             return auto_sizer.propose(plan, Vue.toRaw(this.calc), this.analysis.names, plan.sizing);
+        },
+        // Underfloor heating as set in the design, worked out again as the plan or the settings change
+        ufh_result: function() {
+            if (!this.show_ufh || !this.calc) return null;
+            JSON.stringify(this.plan);
+            return ufh_designer.design(Vue.toRaw(this.plan), Vue.toRaw(this.calc), this.analysis.names);
+        },
+        // The room with its section shown: the one picked, or else the one with the largest heat loss
+        ufh_shown: function() {
+            if (!this.ufh_result) return null;
+            var id = this.ufh_room, rows = this.ufh_result.rows;
+            return rows.filter(function(r) { return r.room.id==id; })[0] ||
+                rows.reduce(function(a, b) { return b.need>a.need ? b : a; });
+        },
+        ufh_compare: function() {
+            return this.ufh_shown ? ufh_designer.compare(this.ufh_shown, this.plan.ufh_design.dT) : null;
         },
         max_wm2: function() {
             return 100;
@@ -585,6 +603,46 @@ var app = Vue.createApp({
             plan.heating_MWT = result.MWT;
             if (result.flow_rate>0) plan.heatpump_flow_rate = Math.round(result.flow_rate*10)/10;
             this.show_sizer = false;
+            this.commit();
+        },
+        open_ufh: function() {
+            var plan = this.plan, rooms = plan.ufh_design.rooms;
+            // start from the underfloor heating on the plan, or else the rooms of the bottom floor
+            if (!Object.keys(rooms).length) {
+                var have = this.heated_rooms.filter(function(r) { return r.ufh.length; });
+                if (have.length) plan.ufh_design.build_up = ufh_designer.build_up(have[0].ufh[0]);
+                this.heated_rooms.forEach(function(r) {
+                    rooms[r.id] = { use: have.length ? have.indexOf(r)!=-1 : r.level==plan.levels[0].id, spacing: null };
+                    if (r.ufh.length && r.ufh[0].spacing!=plan.ufh_design.build_up.spacing) rooms[r.id].spacing = r.ufh[0].spacing;
+                });
+                this.commit();
+            }
+            this.show_ufh = true;
+        },
+        ufh_uses: function(room) {
+            return !!(this.plan.ufh_design.rooms[room.id] || {}).use;
+        },
+        ufh_row: function(room) {
+            return this.ufh_result ? this.ufh_result.rows.filter(function(r) { return r.room.id==room.id; })[0] : null;
+        },
+        set_ufh_room: function(room, key, value) {
+            var rooms = this.plan.ufh_design.rooms;
+            if (!rooms[room.id]) rooms[room.id] = { use: false, spacing: null };
+            rooms[room.id][key] = key=='spacing' ? (value>0 ? 1*value : null) : value;
+            this.commit();
+        },
+        apply_ufh: function() {
+            var result = this.ufh_result;
+            if (!result) return;
+            if (this.sel && this.sel.kind=='radiator') this.sel = null;
+            this.plan.rooms.forEach(function(r) {
+                var row = result.rows.filter(function(x) { return x.room.id==r.id; })[0];
+                if (!row) return;
+                r.ufh = [M.clone(row.item)];
+                var keep = row.radiators.map(function(rad) { return rad.id; });
+                r.radiators = r.radiators.filter(function(rad) { return keep.indexOf(rad.id)!=-1; });
+            });
+            this.show_ufh = false;
             this.commit();
         },
         radiator_list: function(radiators) {
@@ -1979,7 +2037,7 @@ var app = Vue.createApp({
             this.commit();
         },
         add_ufh: function(r) {
-            r.ufh.push({ name: "16mm diameter, 150mm spacing", area: M.round(M.area(r.points),1), flooring: 0.1 });
+            r.ufh.push(ufh_designer.item(r, this.plan.ufh_design));
             this.commit();
         },
         add_extra: function(r) {
@@ -2219,6 +2277,37 @@ app.component('flow-uplift', {
         },
         temp: function(v) { return v===null ? "over 90" : v.toFixed(1); }
     }
+});
+
+// Build-up of underfloor heating: an item in room.ufh or the build-up in the design
+app.component('ufh-fields', {
+    props: { item: Object },
+    emits: ['change'],
+    template: '#ufh-fields-template',
+    data: function() { return { coverings: ufh_designer.COVERINGS }; },
+    computed: {
+        covering: function() {
+            var R = this.item.flooring, c = this.coverings.filter(function(c) { return Math.abs(c.R-R)<0.0005; })[0];
+            return c ? c.name : "";
+        }
+    },
+    methods: {
+        set_covering: function(name) {
+            var c = this.coverings.filter(function(c) { return c.name==name; })[0];
+            if (!c) return;
+            this.item.flooring = c.R;
+            this.$emit('change');
+        }
+    }
+});
+
+// Section through the slab with its temperatures
+app.component('ufh-section', {
+    props: { item: Object, water: Number, room: Number, below: Number },
+    template: '<canvas class="fp-ufh-section" role="img" aria-label="Section through the slab with its temperatures"></canvas>',
+    mounted: function() { this.draw(); },
+    watch: { $props: { deep: true, handler: function() { this.draw(); } } },
+    methods: { draw: function() { ufh_designer.draw(this.$el, this.item, this.water, this.room, this.below); } }
 });
 
 // Type, height and width of a radiator from the library. What is picked is worked out from the

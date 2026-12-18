@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=45" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=46" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -362,11 +362,13 @@
               </div>
             </div>
             <h4>Underfloor heating <button class="fp-link" @click="add_ufh(selected_room)">+ Add</button></h4>
-            <div v-for="(u,i) in selected_room.ufh" :key="'ufh'+i" class="fp-rad">
-              <div class="fp-unit"><input type="number" step="0.1" v-model.number="u.area" @change="commit"><span>m²</span></div>
-              <div class="fp-unit" title="Floor covering resistance"><input type="number" step="0.05" v-model.number="u.flooring" @change="commit"><span>m²K/W</span></div>
-              <span class="fp-rad-out">{{ room_calc(selected_room).ufh[i] ? fmt(room_calc(selected_room).ufh[i].heat) : '' }} W</span>
-              <button class="fp-x" @click="remove_item(selected_room.ufh,i)" title="Remove">×</button>
+            <div v-for="(u,i) in selected_room.ufh" :key="'ufh'+i" class="fp-rad2">
+              <div class="fp-rad">
+                <div class="fp-unit" title="Heated floor area"><input type="number" step="0.1" min="0" v-model.number="u.area" @change="commit" aria-label="Heated floor area"><span>m²</span></div>
+                <span class="fp-rad-out">{{ room_calc(selected_room).ufh[i] ? fmt(room_calc(selected_room).ufh[i].heat) : '' }} W</span>
+                <button class="fp-x" @click="remove_item(selected_room.ufh,i)" title="Remove">×</button>
+              </div>
+              <ufh-fields :item="u" @change="commit"></ufh-fields>
             </div>
             <div v-if="selected_room.radiators.length || selected_room.ufh.length"
               :class="['fp-emitter-check', room_calc(selected_room).total_heat_output>=room_calc(selected_room).heat-1 ? 'ok' : 'short']">
@@ -850,6 +852,58 @@
           </template>
         </div>
 
+        <button v-if="!show_ufh" @click="open_ufh">Design underfloor heating</button>
+        <div v-else class="fp-sizer">
+          <h4>Underfloor heating <button class="fp-sizer-close" @click="show_ufh=false">Close</button></h4>
+          <p class="fp-muted">Pipes in a concrete slab or screed. Shows the flow temperature each room needs. Nothing on the plan changes until you apply it.</p>
+          <ufh-fields :item="plan.ufh_design.build_up" @change="commit"></ufh-fields>
+          <div class="fp-sizer-settings">
+            <div class="fp-field"><label>Flow to return difference</label><div class="fp-unit"><input type="number" step="1" min="1" v-model.number="plan.ufh_design.dT" @change="commit"><span>K</span></div></div>
+            <div class="fp-field" title="Less than 100% where pipes are left out, e.g. under kitchen units"><label>Share of the floor heated</label><div class="fp-unit"><input type="number" step="5" min="10" max="100" v-model.number="plan.ufh_design.heated" @change="commit"><span>%</span></div></div>
+          </div>
+          <label class="fp-check"><input type="checkbox" v-model="plan.ufh_design.replace" @change="commit"> Remove the radiators in these rooms</label>
+
+          <p class="fp-warn" v-if="!ufh_result">Tick at least one room, and enter a flow to return difference.</p>
+          <div v-if="ufh_result" class="fp-uplift">
+            <div class="fp-uplift-head"><span>Flow temperature needed by these rooms</span><b>{{ ufh_result.flow===null ? 'over 90' : fmt(ufh_result.flow,1) }} °C</b></div>
+            <p v-if="ufh_result.first">{{ ufh_result.first.room.name }} sets it<template v-if="ufh_result.second">, the next room needs {{ ufh_result.second.flow===null ? 'over 90' : fmt(ufh_result.second.flow,1) }}°C</template>.</p>
+            <p v-if="ufh_result.others===null">An emitter elsewhere in the house is too small at any flow temperature.</p>
+            <p v-else-if="ufh_result.others>ufh_result.flow+0.5">The emitters in the other rooms need {{ fmt(ufh_result.others,1) }}°C, so on one circuit they set the flow temperature, not the underfloor heating.</p>
+          </div>
+
+          <table class="fp-table fp-schedule">
+            <thead><tr><th>Use</th><th>Room</th><th title="Pipe spacing in this room, if different">Spacing</th><th class="num">Needed W/m²</th><th class="num" title="Average floor surface at the flow temperature this room needs">Floor °C</th><th class="num">Flow °C</th></tr></thead>
+            <tbody>
+              <tr v-for="r in heated_rooms" :key="r.id">
+                <td><input type="checkbox" :checked="ufh_uses(r)" @change="set_ufh_room(r, 'use', $event.target.checked)" :aria-label="'Underfloor heating in '+r.name"></td>
+                <td><button class="fp-link" v-if="ufh_row(r)" @click="ufh_room=r.id" :title="'Show the section for '+r.name">{{ r.name }}</button><template v-else>{{ r.name }}</template></td>
+                <td><input v-if="ufh_uses(r)" class="fp-ufh-spacing" type="number" step="50" min="50" :value="(plan.ufh_design.rooms[r.id]||{}).spacing" :placeholder="plan.ufh_design.build_up.spacing" @change="set_ufh_room(r, 'spacing', $event.target.value)" :aria-label="'Pipe spacing in '+r.name+', mm'"></td>
+                <template v-if="ufh_row(r)">
+                  <td class="num">{{ fmt(ufh_row(r).wm2,1) }}</td>
+                  <td :class="['num', ufh_row(r).surface>29 ? 'short' : '']" :title="ufh_row(r).surface>29 ? 'Over 29°C, the usual limit for occupied areas' : ''">{{ ufh_row(r).surface===null ? '-' : fmt(ufh_row(r).surface,1) }}</td>
+                  <td class="num"><b>{{ ufh_row(r).flow===null ? 'over 90' : fmt(ufh_row(r).flow,1) }}</b></td>
+                </template>
+                <td v-else colspan="3"></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <template v-if="ufh_result && ufh_shown">
+            <h4>{{ ufh_shown.room.name }}</h4>
+            <template v-if="ufh_shown.MWT!==null">
+              <ufh-section :item="ufh_shown.item" :water="ufh_shown.MWT" :room="1*ufh_shown.room.temperature" :below="ufh_shown.below"></ufh-section>
+              <p class="fp-muted">At {{ fmt(ufh_shown.flow,1) }}°C flow, {{ fmt(ufh_shown.MWT,1) }}°C mean water. Floor surface {{ fmt(ufh_shown.surface_min,1) }} to {{ fmt(ufh_shown.surface_max,1) }}°C. {{ fmt(ufh_shown.pipe) }} m of pipe.</p>
+            </template>
+            <table class="fp-table">
+              <tr><th>Flow °C by spacing</th><th v-for="h in ufh_compare.heights" :key="h" class="num">{{ h==0 ? 'Pipe at bottom' : h+' mm up' }}</th></tr>
+              <tr v-for="row in ufh_compare.rows" :key="row.spacing"><td>{{ row.spacing }} mm</td><td v-for="(f,i) in row.flows" :key="i" class="num"><b v-if="row.spacing==ufh_shown.item.spacing && ufh_compare.heights[i]==ufh_shown.item.pipe_height">{{ f===null ? 'over 90' : fmt(f,1) }}</b><template v-else>{{ f===null ? 'over 90' : fmt(f,1) }}</template></td></tr>
+            </table>
+            <p class="fp-muted">In all: {{ fmt(ufh_result.pipe) }} m of pipe, about {{ ufh_result.loops }} loops of up to 100 m. The warm slab loses about {{ fmt(ufh_result.extra_down) }} W more downwards than is in the heat loss.</p>
+            <button class="primary" @click="apply_ufh">Apply to the plan</button>
+            <p class="fp-muted">Sets the underfloor heating in the ticked rooms<template v-if="plan.ufh_design.replace">, and removes their radiators but not fan coils</template>. The design water temperature stays as it is: change it beside Solve temperatures. Undo puts everything back.</p>
+          </template>
+        </div>
+
         <template v-if="has_radiators">
           <h4>Emitters by room</h4>
           <table class="fp-table fp-emitters">
@@ -1065,6 +1119,23 @@
   </div>
 </script>
 
+<script type="text/x-template" id="ufh-fields-template">
+  <div class="fp-grid3">
+    <div class="fp-field"><label>Pipe spacing</label><div class="fp-unit"><input type="number" step="50" min="50" v-model.number="item.spacing" @change="$emit('change')"><span>mm</span></div></div>
+    <div class="fp-field"><label>Slab or screed</label><div class="fp-unit"><input type="number" step="5" min="30" v-model.number="item.slab" @change="$emit('change')"><span>mm</span></div></div>
+    <div class="fp-field" title="From the bottom of the slab to the bottom of the pipe. 0 is resting on the insulation"><label>Pipe height</label><div class="fp-unit"><input type="number" step="5" min="0" v-model.number="item.pipe_height" @change="$emit('change')"><span>mm</span></div></div>
+    <div class="fp-field"><label>Floor covering</label>
+      <select :value="covering" @change="set_covering($event.target.value)">
+        <option v-for="c in coverings" :key="c.name" :value="c.name">{{ c.name }}</option>
+        <option value="">Other</option>
+      </select></div>
+    <div class="fp-field"><label>Covering resistance</label><div class="fp-unit"><input type="number" step="0.01" min="0" v-model.number="item.flooring" @change="$emit('change')"><span>m²K/W</span></div></div>
+    <div class="fp-field"><label>Pipe diameter</label><div class="fp-unit"><input type="number" step="1" min="8" v-model.number="item.pipe_diameter" @change="$emit('change')"><span>mm</span></div></div>
+    <div class="fp-field" title="Sand and cement screed about 1.2, structural concrete 1.4 to 2"><label>Slab conductivity</label><div class="fp-unit"><input type="number" step="0.1" min="0.1" v-model.number="item.slab_conductivity" @change="$emit('change')"><span>W/mK</span></div></div>
+    <div class="fp-field" title="Resistance of the insulation under the slab: thickness in metres divided by conductivity"><label>Insulation below</label><div class="fp-unit"><input type="number" step="0.5" min="0" v-model.number="item.insulation" @change="$emit('change')"><span>m²K/W</span></div></div>
+  </div>
+</script>
+
 <script type="text/x-template" id="flow-uplift-template">
   <div :class="['fp-uplift', uplift===null || uplift>0.05 ? 'fp-uplift-on' : '']">
     <div class="fp-uplift-head"><span>Flow temperature uplift for the room heat losses</span><b>{{ uplift===null ? 'not possible' : '+'+uplift.toFixed(1)+' °C' }}</b></div>
@@ -1080,14 +1151,16 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=45"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=45"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=45"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=45"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=45"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=45"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=45"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=45"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=45"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=46"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=46"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=46"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=46"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=46"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=46"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=46"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=46"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=46"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=46"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=46"></script>
 </body>
 </html>

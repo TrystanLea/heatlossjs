@@ -323,3 +323,38 @@ func TestGuide(t *testing.T) {
 		}
 	}
 }
+
+// Underfloor heating output, against a finite difference solution of the same slab (W/m2 at 35 C
+// mean water, 20 C in the room, 10 C below, 10 mm tiles, 16 mm pipe, grid refined until it settled)
+func TestUnderfloorHeating(t *testing.T) {
+	e, err := newEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for build, want := range map[string]float64{
+		"spacing: 300, slab: 225, slab_conductivity: 1.6, pipe_height: 90":  54.7,
+		"spacing: 300, slab: 225, slab_conductivity: 1.6, pipe_height: 179": 68.1,
+		"spacing: 150, slab: 100, slab_conductivity: 1.6, pipe_height: 27":  83.9,
+		"spacing: 100, slab: 65, slab_conductivity: 1.2, pipe_height: 0":    84.2,
+	} {
+		v, err := e.vm.RunString("ufh_state({ flooring: 0.01, insulation: 7.27, " + build + " }, 35, 20, 10).up")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.ToFloat(); math.Abs(got/want-1) > 0.01 {
+			t.Errorf("%s: got %.1f, want %.1f", build, got, want)
+		}
+	}
+	// No output until the water is warmer than the room, and then in proportion
+	v, err := e.vm.RunString("[20, 25, 30].map(function(w) { return ufh_heat({ area: 10 }, w, 20); })")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heat []float64
+	if err := e.vm.ExportTo(v, &heat); err != nil {
+		t.Fatal(err)
+	}
+	if heat[0] != 0 || heat[1] <= 0 || math.Abs(heat[2]-2*heat[1]) > 0.01 {
+		t.Errorf("got %v W at 0, 5 and 10 K", heat)
+	}
+}

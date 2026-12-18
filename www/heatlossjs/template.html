@@ -373,9 +373,19 @@
       <table class="room-ufh-table">
         <tr v-for="(ufh,ufhIndex) in room.ufh">
           <td>
-            <select>
-              <option>16mm diameter, 150mm spacing</option>
-            </select>
+            Spacing:
+            <input type="text" v-model.number="ufh.spacing" @change="update" @focus="focus" style="width:40px">
+            <span class="unit">mm</span>
+          </td>
+          <td>
+            Slab:
+            <input type="text" v-model.number="ufh.slab" @change="update" @focus="focus" style="width:40px">
+            <span class="unit">mm</span>
+          </td>
+          <td title="From the bottom of the slab to the bottom of the pipe">
+            Pipe height:
+            <input type="text" v-model.number="ufh.pipe_height" @change="update" @focus="focus" style="width:40px">
+            <span class="unit">mm</span>
           </td>
           <td>
             Area: 
@@ -385,7 +395,7 @@
           <td>
             Floor covering: 
             <input type="text" v-model.number="ufh.flooring" @change="update" @focus="focus" style="width:50px">
-            <span class="unit">W/m2.K</span>
+            <span class="unit">m2.K/W</span>
           </td>
           <td style="width: 120px;">
             <div class="value">{{ toFixed(ufh.heat, 0) }}</div>

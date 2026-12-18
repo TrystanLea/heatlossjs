@@ -5,7 +5,7 @@
 // required_flow(): the flow temperature the emitters need for those
 // propose(): the cheapest radiators that meet the zone needs at a design flow temperature and fit on the walls
 //
-// Requires: calc.js (radiator_heat, ufh_heat), floorplan_model.js
+// Requires: calc.js (radiator_heat), ufh.js (ufh_heat), floorplan_model.js
 var auto_sizer = (function() {
 
     var M = typeof floorplan_model!=='undefined' ? floorplan_model : require("./floorplan_model.js");
@@ -362,7 +362,7 @@ var auto_sizer = (function() {
 
     return {
         PRICES_DATE: PRICES_DATE, catalogue: catalogue, default_settings: default_settings,
-        needs: needs, required_flow: required_flow, wall_spaces: wall_spaces, propose: propose
+        needs: needs, required_MWT: required_MWT, required_flow: required_flow, wall_spaces: wall_spaces, propose: propose
     };
 })();
 

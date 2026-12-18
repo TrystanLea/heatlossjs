@@ -216,7 +216,7 @@ function calculate() {
         }
         
         // ----------------------------------------------------------------------------------------
-        // Under floor heating
+        // Under floor heating, see ufh.js
         // ----------------------------------------------------------------------------------------
         room.total_ufh_output = 0;
         
@@ -225,7 +225,7 @@ function calculate() {
         for (var i in room.ufh) {
            var ufh = room.ufh[i]
            
-           if (ufh.flooring==undefined) ufh.flooring = 0
+           for (var k in UFH_DEFAULTS) if (ufh[k]==undefined) ufh[k] = UFH_DEFAULTS[k];
            
            ufh.heat = ufh_heat(ufh, config.heating_MWT, room.temperature);
 
@@ -279,13 +279,6 @@ function fan_coil_wk(rad) {
 // A new fan coil. The example is an Olimpia Splendid Bi2 Smart S1 SL 600, from its 45/40 C ratings
 function default_fan_coil() {
     return { name: "Fan coil 1159x579", model: "fancoil", speed: "low", wk: { low: 64.9, medium: 95.1, high: 115.6 } };
-}
-
-function ufh_heat(ufh, MWT, room_temperature) {
-    // parameters determined using curve fitting of MCS heat pump calculator data
-    var m = 86.7*Math.pow(ufh.flooring,2) - 31.543*ufh.flooring + 5.74385;
-    var c = 424.7*Math.pow(ufh.flooring,2) - 156.403*ufh.flooring + 28.70185;
-    return Math.max((m * (MWT - room_temperature)) - c, 0) * ufh.area;
 }
 
 // =========================================

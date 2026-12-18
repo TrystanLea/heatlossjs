@@ -20,7 +20,7 @@ var M = require(path.join(root, "floorplan", "floorplan_model.js"));
 // calc.js logs every room, keep that quiet
 var ctx = { console: { log: function() {} }, Math: Math };
 vm.createContext(ctx);
-["heatlossjs/ecodan.js", "heatlossjs/calc.js"].forEach(function(f) {
+["heatlossjs/ecodan.js", "heatlossjs/ufh.js", "heatlossjs/calc.js"].forEach(function(f) {
     vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
 });
 

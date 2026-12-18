@@ -232,7 +232,7 @@ function load_app() {
                     config.rooms[roomName].ufh.push(JSON.parse(JSON.stringify(last)))
                 } else {
                     config.rooms[roomName].ufh.push({
-                        name:"16mm diameter, 150mm spacing",
+                        name:"Underfloor heating",
                         area:config.rooms[roomName].area,
                         flooring:0.00
                     });

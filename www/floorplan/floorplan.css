@@ -412,3 +412,10 @@ td.below { color: #b7791f; }
 .fp-sizer-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .fp-schedule td { vertical-align: top; }
 .fp-catalogue input[type=number] { width: 76px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
+
+/* Emitters: underfloor heating design */
+.fp-ufh-section { display: block; width: 100%; height: 190px; }
+.fp-ufh-spacing { width: 62px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
+.fp-schedule td .fp-link { text-align: left; padding: 0; }
+.fp-panel > button + button { margin-left: 8px; }
+.fp-panel > button + .fp-sizer { margin-top: 12px; }

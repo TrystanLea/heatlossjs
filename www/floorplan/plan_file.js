@@ -10,7 +10,7 @@
 //   - files the desktop version works on: the plan under "floorplan" and nothing generated, so
 //     that there is one place to edit each value.
 //
-// Requires: calc.js, floorplan_model.js, auto_sizer.js, wall_check.js
+// Requires: ufh.js, calc.js, floorplan_model.js, auto_sizer.js, ufh_designer.js, wall_check.js
 var plan_file = (function() {
 
     var M = floorplan_model;
@@ -27,6 +27,7 @@ var plan_file = (function() {
         for (var z in d) if (plan[z]===undefined) plan[z] = d[z];
         for (var z in d.defaults) if (plan.defaults[z]===undefined) plan.defaults[z] = d.defaults[z];
         plan.sizing = Object.assign(auto_sizer.default_settings(), plan.sizing);
+        plan.ufh_design = ufh_designer.settings(plan.ufh_design);
         var max_id = 0;
         function track(id) { var n = parseInt(String(id).replace(/\D/g,"")); if (n>max_id) max_id = n; }
         plan.levels.forEach(function(l) { track(l.id); });
@@ -42,6 +43,7 @@ var plan_file = (function() {
             if (!r.extra) r.extra = [];
             if (!r.radiators) r.radiators = [];
             if (!r.ufh) r.ufh = [];
+            r.ufh.forEach(function(u) { for (var k in UFH_DEFAULTS) if (u[k]===undefined || u[k]===null) u[k] = UFH_DEFAULTS[k]; });
         });
         // EN 12831 ventilation settings and room inputs (calc.js)
         ventilation_defaults(plan);
@@ -144,7 +146,7 @@ var plan_file = (function() {
                     if (old[i]) { q.id = old[i].id; q.length = old[i].length; if (old[i].place) q.place = old[i].place; }
                     return q;
                 });
-                r.ufh = (cr.ufh||[]).map(function(u){ return { name: u.name, area: u.area, flooring: u.flooring }; });
+                r.ufh = (cr.ufh||[]).map(function(u){ var q = { name: u.name, area: u.area }; for (var k in UFH_DEFAULTS) q[k] = u[k]; return q; });
             });
             normalize(plan);
         }
