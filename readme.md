@@ -1,70 +1,17 @@
 # HeatLossJS
 
-A small open source room by room heat loss calculator
-
-![heatlossjs.png](heatlossjs.png)
-
-### Install on a web server
-
-Only the [www/](www/) folder is for the web server. Clone the repository outside the web root and link to `www` from it. With Apache on Linux:
-
-    sudo mkdir -p /opt/openenergymonitor
-    sudo chown $USER /opt/openenergymonitor
-    cd /opt/openenergymonitor
-    git clone https://github.com/TrystanLea/heatlossjs.git
-    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
-
-Then open `http://localhost/heatlossjs`, if `/var/www` is the web root. If it is `/var/www/html`, the default on Debian and Ubuntu, make the link there instead. Apache needs `Options FollowSymLinks` for the folder, which is also the default. To update, run `git pull` in `/opt/openenergymonitor/heatlossjs`.
-
-#### Moving an older install
-
-Older versions were cloned straight into the web root. Move the clone out and put the link in its place, the address stays the same:
-
-    sudo mkdir -p /opt/openenergymonitor
-    sudo mv /var/www/heatlossjs /opt/openenergymonitor/heatlossjs
-    cd /opt/openenergymonitor/heatlossjs
-    git pull
-    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
-
-For the desktop version, which needs no web server, see [below](#desktop-version).
-
-### Use in your own page
-
-In a page in `www`, load the heatloss.js tool with the following:
-
-    <script src="lib/jquery-3.7.1.min.js"></script>
-    <script src="lib/vue-3.5.47.global.prod.js"></script>
-    
-    <script type="text/javascript" src="examples/config_new.js"></script>
-    <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
-    <div id="heatloss"></div>
-    <script type="text/javascript" src="heatlossjs/calc.js"></script>
-    <script>
-    var cachev = 1;     // change to have browsers fetch a new version of the tool
-    var config = null;
-    $.getJSON("examples/heatlossjs_midterrace_24Jul1826.json", function(building) {
-        config = building;
-        // model.js starts the tool as it loads, from config
-        var script = document.createElement("script");
-        script.src = "heatlossjs/model.js?v="+cachev;
-        document.body.appendChild(script);
-    });
-    </script>
-
-The building is defined in the JSON file, here the [mid terrace example](www/examples/heatlossjs_midterrace_24Jul1826.json). Use *Save* in the tool to make one of your own.
-
-### Ventilation heat loss
-
-The Ventilation section selects how ventilation heat loss is calculated:
-
-- **Air change rate entered for each room** (default, and used for older files).
-- **EN 12831-1:2017 from air permeability**: the standard method (6.3.3.3) from an air permeability (blower door) test result, which is required. The result can be corrected for a different test envelope area, e.g. one that included party walls. Each room has a minimum air change rate, air terminal devices (e.g. trickle vents), and extract and combustion air flows. The leakage envelope area is the area of the elements on the boundaries ticked (external and ground by default). EN 12831 gives a higher room value (formula 17), which is used for the room heat losses and emitter sizing by default, and a lower zone value for the whole building (formula 16), which is shown as the building heat load and used for the annual demand. This is a port of the [EN12831 ventilation tool](https://openenergymonitor.org/tools/ventilation_12831), see [air change rate calculations](https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017).
-
-### Floor plan builder
+An open source room by room heat loss calculator. Draw a floor plan, see the heat loss of each room and size the radiators for a heat pump.
 
 ![Floor plan builder](heatlossjs2D.png)
 
-Open [floorplan.html](www/floorplan.html) to draw the building instead of typing in each element. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
+- **[Floor plan builder](#floor-plan-builder)**: draw rooms, windows, doors and radiators, with the heat loss shown on the plan.
+- **[Desktop version](#desktop-version)**: the same in a window of its own on Linux, macOS and Windows. It can also work on a file together with an AI agent.
+- **[Install on a web server](#install-on-a-web-server)**: to use it in a browser.
+- **[Table interface](#table-interface)**: the original, minimal version, where each element is typed in.
+
+## Floor plan builder
+
+Draw the building and its heat loss is worked out as you go. Use the [desktop version](#desktop-version), or open `floorplan.html` from a [web server](#install-on-a-web-server). It starts with an example house to explore. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
 
 - Drag to draw rooms on a grid, rooms that touch (or are within the wall gap) share a wall automatically.
 - Rooms are drawn to their inside dimensions and walls are drawn with their thickness: the gap between two rooms is the internal wall, external and party walls are drawn outwards at a default thickness that can be changed per wall. Floor and ceiling area that sits over or under a wall on the next storey is not counted as exposed floor or roof.
@@ -72,20 +19,26 @@ Open [floorplan.html](www/floorplan.html) to draw the building instead of typing
 - Add floors, the floor below is shown faintly to trace over. Floors and ceilings between rooms are worked out from the overlap, with ground below the bottom floor and roof above any area not covered.
 - Wall orientations come from the north arrow.
 - Heat loss is calculated as you go using the same calculation (www/heatlossjs/calc.js), and shown as a heat map on the plan.
-
 - Radiators are picked by type (K1, P+, K2, K3), height and width from a library of typical outputs, in [www/floorplan/radiator_library.js](www/floorplan/radiator_library.js). The name and output can still be typed in for a particular make.
 - *Emitters* lists the radiators and underfloor heating by room. *Auto size radiators* works out the lowest cost set of radiators for a design flow temperature: up to 4 in a room, priced with a fitting cost for each, that fit on the walls clear of doors and low windows. Sizes, outputs and prices can be edited. Windows are taken to have their head 2.1 m above the floor.
 - Fan coils have an output in W/K at low, medium and high fan speed: the datasheet output divided by the difference between the mean water and room temperatures it was rated at. *Auto size radiators* keeps them, and sizes radiators for the heat they do not cover.
 - With EN 12831 ventilation, emitters can be sized on the zone or the room heat losses. Sized on the zone value, *flow temperature uplift* shows how much higher the flow temperature has to be to cover every room's own (higher) heat loss, and which room sets it.
 - *Results > Similar systems* finds monitored systems on [heatpumpmonitor.org](https://heatpumpmonitor.org) that were measured to need about the same heat and flow temperature as the design, with their measured SPF. The browser reads the public data directly from heatpumpmonitor.org; only system ids are requested, nothing about the design is sent.
 
-Saved files are standard heatlossjs json with the plan stored under a `floorplan` key, so they open in both tools. *Table view* opens the generated calculation in the original table interface.
+Saved files are standard heatlossjs json with the plan stored under a `floorplan` key, so they open in both tools. *Table view* opens the generated calculation in the original [table interface](#table-interface).
 
-### Desktop version
+## Ventilation heat loss
+
+The Ventilation section selects how ventilation heat loss is calculated:
+
+- **Air change rate entered for each room** (default, and used for older files).
+- **EN 12831-1:2017 from air permeability**: the standard method (6.3.3.3) from an air permeability (blower door) test result, which is required. The result can be corrected for a different test envelope area, e.g. one that included party walls. Each room has a minimum air change rate, air terminal devices (e.g. trickle vents), and extract and combustion air flows. The leakage envelope area is the area of the elements on the boundaries ticked (external and ground by default). EN 12831 gives a higher room value (formula 17), which is used for the room heat losses and emitter sizing by default, and a lower zone value for the whole building (formula 16), which is shown as the building heat load and used for the annual demand. This is a port of the [EN12831 ventilation tool](https://openenergymonitor.org/tools/ventilation_12831), see [air change rate calculations](https://docs.openenergymonitor.org/heatpumps/air_change_rate_calculations.html#en12831-2017).
+
+## Desktop version
 
 [desktop/](desktop/) is a small Go program with the web app built in. It serves the app to your own computer and shows it in a window of its own, using Chrome, Edge, Brave or Chromium if one is installed, and otherwise a tab in the default browser. Only the similar systems search needs the internet.
 
-#### Linux
+### Linux
 
 Build it from this repository. You need git and [Go](https://go.dev/dl/) 1.26 or later (check with `go version`).
 
@@ -118,19 +71,19 @@ If you have a ready built download instead (`heatlossjs-linux-x86_64.tar.gz`, or
     tar -xzf heatlossjs-linux-x86_64.tar.gz
     ./heatlossjs
 
-#### macOS
+### macOS
 
 Unpack the download for Apple silicon or Intel and open `heatlossjs`. As with other Mac apps, closing the window leaves it running, use Quit to stop it.
 
-#### Windows
+### Windows
 
 Run `heatlossjs-windows.exe`.
 
-#### Using it
+### Using it
 
 On Linux and Windows it stops when its window is closed. In a browser tab, stop it from the terminal, or the page that opens if there is none. The downloads are not from an identified developer, so macOS and Windows will ask for confirmation the first time. Plans are autosaved separately from those in your normal browser, use *Save* to keep a copy as a file and *Open* to move one across. `-browser` uses the default browser instead.
 
-#### Working on a file, with an AI agent or other programs
+### Working on a file, with an AI agent or other programs
 
 To design a house with an agent such as Claude Code, start it in a folder with your drawings and ask, for example: *Run `heatlossjs guide`, then work out the heat loss of this house from the drawings.* The guide tells it how to go about it, the file format, what to ask you and to keep a list of its assumptions.
 
@@ -156,12 +109,65 @@ On macOS and Windows the command is the full path to the program, `heatlossjs.ap
 
 To build the downloads for all systems into desktop/dist, with Go 1.26 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
 
-Examples with notes on input values:
+## Install on a web server
+
+Only the [www/](www/) folder is for the web server. Clone the repository outside the web root and link to `www` from it. With Apache on Linux:
+
+    sudo mkdir -p /opt/openenergymonitor
+    sudo chown $USER /opt/openenergymonitor
+    cd /opt/openenergymonitor
+    git clone https://github.com/TrystanLea/heatlossjs.git
+    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
+
+Then open `http://localhost/heatlossjs/floorplan.html`, if `/var/www` is the web root. If it is `/var/www/html`, the default on Debian and Ubuntu, make the link there instead. Apache needs `Options FollowSymLinks` for the folder, which is also the default. To update, run `git pull` in `/opt/openenergymonitor/heatlossjs`.
+
+### Moving an older install
+
+Older versions were cloned straight into the web root. Move the clone out and put the link in its place, the address stays the same:
+
+    sudo mkdir -p /opt/openenergymonitor
+    sudo mv /var/www/heatlossjs /opt/openenergymonitor/heatlossjs
+    cd /opt/openenergymonitor/heatlossjs
+    git pull
+    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
+
+## Table interface
+
+The original, minimal version of the tool, where the elements of each room are typed into a table. Open `index.html` from a web server, or choose *Table view* in the floor plan builder.
+
+![Table interface](heatlossjs.png)
+
+### Use in your own page
+
+In a page in `www`, load the heatloss.js tool with the following:
+
+    <script src="lib/jquery-3.7.1.min.js"></script>
+    <script src="lib/vue-3.5.47.global.prod.js"></script>
+    
+    <script type="text/javascript" src="examples/config_new.js"></script>
+    <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
+    <div id="heatloss"></div>
+    <script type="text/javascript" src="heatlossjs/calc.js"></script>
+    <script>
+    var cachev = 1;     // change to have browsers fetch a new version of the tool
+    var config = null;
+    $.getJSON("examples/heatlossjs_midterrace_24Jul1826.json", function(building) {
+        config = building;
+        // model.js starts the tool as it loads, from config
+        var script = document.createElement("script");
+        script.src = "heatlossjs/model.js?v="+cachev;
+        document.body.appendChild(script);
+    });
+    </script>
+
+The building is defined in the JSON file, here the [mid terrace example](www/examples/heatlossjs_midterrace_24Jul1826.json). Use *Save* in the tool to make one of your own.
+
+### Examples with notes on input values
 
 - [Mid Terrace house](https://trystanlea.org.uk/roombyroomheatloss2)
 - [Bothy](https://trystanlea.org.uk/bothy)
 - [Detached house](https://trystanlea.org.uk/house)
 
-### Heatlossjs adaptations and forks
+## Heatlossjs adaptations and forks
 
 - **heatlossjsITA** An Italian adaptation of heatlossjs developed by @jumpjack. New features include taking into account different rates of heat loss from external walls depending on orientation as well as translation to Italian. https://github.com/jumpjack/heatlossjsITA
