@@ -18,6 +18,22 @@
     <a href="floorplan.html">Try the new floor plan builder</a>
     <br><br>
     <script type="text/javascript" src="files/config_new.js?v=319"></script>
+<script>
+// The browser can keep this page without asking the server again, so a new ?v= on its scripts
+// would not be seen. Check the page on the server and reload once if it loads newer files.
+(function() {
+    var el = document.querySelector('[href*="?v="],[src*="?v="]');
+    var have = el && (el.getAttribute('href') || el.getAttribute('src')).match(/\?v=(\d+)/);
+    if (!have || !window.fetch || location.protocol=='file:') return;
+    fetch(location.pathname, { cache: 'no-cache' }).then(function(r) { return r.ok ? r.text() : ''; }).then(function(text) {
+        var live = text.match(/\?v=(\d+)/), key = 'page_version:'+location.pathname;
+        if (!live || live[1]==have[1]) return;
+        // only once for each version, in case a cache between here and the server keeps the old page
+        try { if (sessionStorage.getItem(key)==live[1]) return; sessionStorage.setItem(key, live[1]); } catch (e) {}
+        location.reload();
+    }).catch(function() {});
+})();
+</script>
     <link rel="stylesheet" type="text/css" href="heatlossjs/style.css?v=319" />
     <div id="heatloss"></div>
     <br><br>
