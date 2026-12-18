@@ -36,13 +36,22 @@ In a page in `www`, load the heatloss.js tool with the following:
     <script src="misc/vue-3.5.47.global.prod.js"></script>
     
     <script type="text/javascript" src="files/config_new.js"></script>
-    <script type="text/javascript" src="files/bothylab_data.js"></script>
     <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
     <div id="heatloss"></div>
     <script type="text/javascript" src="heatlossjs/calc.js"></script>
-    <script type="text/javascript" src="heatlossjs/model.js"></script>
-    
-Define your building in json object input definition (loaded in the first line above).
+    <script>
+    var cachev = 1;     // change to have browsers fetch a new version of the tool
+    var config = null;
+    $.getJSON("files/heatlossjs_bothylab_5Apr1456.json", function(building) {
+        config = building;
+        // model.js starts the tool as it loads, from config
+        var script = document.createElement("script");
+        script.src = "heatlossjs/model.js?v="+cachev;
+        document.body.appendChild(script);
+    });
+    </script>
+
+The building is defined in the JSON file, here one of the examples in [www/files/](www/files/). Use *Save* in the tool to make one of your own.
 
 ### Ventilation heat loss
 
