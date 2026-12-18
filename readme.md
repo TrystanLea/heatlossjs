@@ -42,7 +42,7 @@ In a page in `www`, load the heatloss.js tool with the following:
     <script>
     var cachev = 1;     // change to have browsers fetch a new version of the tool
     var config = null;
-    $.getJSON("files/heatlossjs_bothylab_5Apr1456.json", function(building) {
+    $.getJSON("files/heatlossjs_midterrace_24Jul1826.json", function(building) {
         config = building;
         // model.js starts the tool as it loads, from config
         var script = document.createElement("script");
@@ -51,7 +51,7 @@ In a page in `www`, load the heatloss.js tool with the following:
     });
     </script>
 
-The building is defined in the JSON file, here one of the examples in [www/files/](www/files/). Use *Save* in the tool to make one of your own.
+The building is defined in the JSON file, here the [mid terrace example](www/files/heatlossjs_midterrace_24Jul1826.json). Use *Save* in the tool to make one of your own.
 
 ### Ventilation heat loss
 
@@ -153,13 +153,6 @@ In a clone of this repository, keep your own houses in a `projects/` folder: git
 On macOS and Windows the command is the full path to the program, `heatlossjs.app/Contents/MacOS/heatlossjs` or `heatlossjs-windows.exe`.
 
 To build the downloads for all systems into desktop/dist, with Go 1.26 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
-
-Examples: 
-
-- [Mid terrace](www/files/heatlossjs_midterrace_24Jul1826.json)
-- [Bothy](www/files/heatlossjs_bothylab_5Apr1456.json)
-- [Main house](www/files/heatlossjs_mainhouse_5Apr1541.json)
-- [Study](www/files/heatlossjs_study_5Apr1604.json)
 
 Examples with notes on input values:
 
