@@ -1,6 +1,6 @@
 // =========================================
 // HeatLoss.js floor plan builder
-// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, wall_check.js, plan_file.js, live_file.js
+// Requires: vue 3, calc.js, floorplan_model.js, similar_systems.js, auto_sizer.js, radiator_library.js, wall_check.js, plan_file.js, live_file.js
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
@@ -1850,7 +1850,7 @@ var app = Vue.createApp({
         },
         new_radiator: function(r) {
             var last = r.radiators.filter(function(q) { return q.model!='fancoil'; }).pop();
-            var rad = last ? M.clone(last) : { name: "Double panel 1000x600", heat50k: 1790 };
+            var rad = last ? M.clone(last) : radiator_library.pick("K2", 600, 1000, this.sizing_catalogue);
             delete rad.place;
             rad.id = "q"+(this.plan.next_id++);
             if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
@@ -1909,6 +1909,16 @@ var app = Vue.createApp({
         },
         unplace_radiator: function(rad) {
             delete rad.place;
+            this.commit();
+        },
+        // Change a radiator to one picked from the library: { name, heat50k, length }
+        set_radiator: function(room, rad, picked) {
+            Object.assign(rad, picked);
+            // keep a longer one from running past the end of its wall
+            var at = M.radiator_edge(room, rad), half = rad.length/2;
+            if (at && (at.t-half<at.edge.lo-M.EPS || at.t+half>at.edge.hi+M.EPS)) {
+                this.place_opening(rad.place, this.point_on_edge(at.edge, at.t, rad.length));
+            }
             this.commit();
         },
         on_radiator_name: function(rad) {
@@ -2142,6 +2152,34 @@ app.component('flow-uplift', {
             return r ? r.name : "";
         },
         temp: function(v) { return v===null ? "over 90" : v.toFixed(1); }
+    }
+});
+
+// Type, height and width of a radiator from the library. What is picked is worked out from the
+// name, so radiators from files and the auto sizer show as what they are
+// sizes: the auto sizer's catalogue, labels: with a label over each choice
+app.component('radiator-picker', {
+    props: { rad: Object, sizes: Array, labels: Boolean },
+    emits: ['pick'],
+    template: '#radiator-picker-template',
+    computed: {
+        types: function() { return radiator_library.TYPES; },
+        now: function() { return radiator_library.identify(this.rad.name); },
+        heights: function() { return this.with_current(radiator_library.heights(this.now.type), this.now.height); },
+        lengths: function() { return this.with_current(radiator_library.lengths(this.now.type, this.now.height), this.now.length); },
+        library_output: function() { return radiator_library.output(this.now.type, this.now.height, this.now.length, this.sizes); },
+        differs: function() { return this.library_output!==null && Math.abs(this.library_output-this.rad.heat50k)>1; }
+    },
+    methods: {
+        // a size that is not in the library is still listed while it is the one in use
+        with_current: function(list, value) {
+            if (!value || list.indexOf(value)!=-1) return list;
+            return list.concat([value]).sort(function(a, b) { return a-b; });
+        },
+        pick: function(type, height, length) {
+            var picked = radiator_library.pick(type, height, length, this.sizes);
+            if (picked) this.$emit('pick', picked);
+        }
     }
 });
 

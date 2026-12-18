@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=37" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=44" />
 <script src="misc/vue-3.5.47.global.prod.js"></script>
 </head>
 <body>
@@ -326,6 +326,7 @@
                 <input type="text" v-model="rad.name" @change="on_radiator_name(rad)">
                 <button class="fp-x" @click="remove_item(selected_room.radiators,i)" title="Remove">×</button>
               </div>
+              <radiator-picker v-if="!rad.model || rad.model=='pow'" :rad="rad" :sizes="sizing_catalogue" @pick="set_radiator(selected_room, rad, $event)"></radiator-picker>
               <div class="fp-rad">
                 <div class="fp-unit" v-if="!rad.model || rad.model=='pow'"><input type="number" step="10" v-model.number="rad.heat50k" @change="commit"><span>W at ΔT50</span></div>
                 <template v-else-if="rad.model=='fancoil'">
@@ -451,6 +452,8 @@
           <h3>{{ selected_radiator.rad.model=='fancoil' ? 'Fan coil' : 'Radiator' }}</h3>
           <p class="fp-muted">In {{ selected_radiator.room.name }}<template v-if="room_calc(selected_radiator.room) && room_calc(selected_radiator.room).radiators[selected_radiator.index]">
             · {{ fmt(room_calc(selected_radiator.room).radiators[selected_radiator.index].heat) }} W at {{ plan.heating_MWT }}°C MWT</template></p>
+          <radiator-picker v-if="!selected_radiator.rad.model || selected_radiator.rad.model=='pow'" :rad="selected_radiator.rad" :sizes="sizing_catalogue" labels
+            @pick="set_radiator(selected_radiator.room, selected_radiator.rad, $event)"></radiator-picker>
           <div class="fp-field">
             <label>Name</label>
             <input type="text" v-model="selected_radiator.rad.name" @change="on_radiator_name(selected_radiator.rad)">
@@ -982,6 +985,35 @@
 </div>
 </script>
 
+<script type="text/x-template" id="radiator-picker-template">
+  <div class="fp-picker">
+    <div class="fp-grid3">
+      <div class="fp-field">
+        <label v-if="labels">Type</label>
+        <select :value="now.type || ''" @change="pick($event.target.value, now.height, now.length)" aria-label="Radiator type" title="Radiator type">
+          <option v-if="!now.type" value="" disabled>Choose type</option>
+          <option v-for="t in types" :key="t.id" :value="t.id" :title="t.about">{{ t.label }}</option>
+        </select>
+      </div>
+      <div class="fp-field">
+        <label v-if="labels">Height</label>
+        <select :value="now.height || ''" :disabled="!now.type" @change="pick(now.type, 1*$event.target.value, now.length)" aria-label="Radiator height" title="Height">
+          <option v-for="h in heights" :key="h" :value="h">{{ labels ? '' : 'H ' }}{{ h }} mm</option>
+        </select>
+      </div>
+      <div class="fp-field">
+        <label v-if="labels">Width</label>
+        <select :value="now.length || ''" :disabled="!now.type" @change="pick(now.type, now.height, 1*$event.target.value)" aria-label="Radiator width" title="Width">
+          <option v-for="l in lengths" :key="l" :value="l">{{ labels ? '' : 'W ' }}{{ l }} mm</option>
+        </select>
+      </div>
+    </div>
+    <p class="fp-muted" v-if="differs">Library output for this size is {{ library_output }} W at ΔT50. <button class="fp-link" @click="pick(now.type, now.height, now.length)">Use it</button></p>
+    <p class="fp-muted" v-else-if="labels && now.type && library_output===null">This size is not in the library, so the output is as entered.</p>
+    <p class="fp-muted" v-else-if="labels">Typical outputs. For a particular make, enter its datasheet output below.</p>
+  </div>
+</script>
+
 <script type="text/x-template" id="flow-uplift-template">
   <div :class="['fp-uplift', uplift===null || uplift>0.05 ? 'fp-uplift-on' : '']">
     <div class="fp-uplift-head"><span>Flow temperature uplift for the room heat losses</span><b>{{ uplift===null ? 'not possible' : '+'+uplift.toFixed(1)+' °C' }}</b></div>
@@ -997,13 +1029,14 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=37"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=37"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=37"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=37"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=37"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=37"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=37"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=37"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=44"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=44"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=44"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=44"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=44"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=44"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=44"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=44"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=44"></script>
 </body>
 </html>

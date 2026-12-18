@@ -312,6 +312,11 @@ td.short { color: var(--short); }
 .fp-advanced { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
 .fp-advanced summary { cursor: pointer; font-weight: 600; color: #48525c; }
 
+/* Radiator library */
+.fp-picker .fp-field { margin-bottom: 6px; }
+.fp-picker p { margin: 0 0 10px; }
+.fp-picker .fp-link { font-size: 12px; padding: 0 2px; }
+
 /* Room panel */
 .fp-room-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .fp-room-head .fp-name { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: #fff; }

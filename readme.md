@@ -36,6 +36,7 @@ Open [floorplan.html](floorplan.html) to draw the building instead of typing in 
 - Wall orientations come from the north arrow.
 - Heat loss is calculated as you go using the same calculation (heatlossjs/calc.js), and shown as a heat map on the plan.
 
+- Radiators are picked by type (K1, P+, K2, K3), height and width from a library of typical outputs, in [floorplan/radiator_library.js](floorplan/radiator_library.js). The name and output can still be typed in for a particular make.
 - *Emitters* lists the radiators and underfloor heating by room. *Auto size radiators* works out the lowest cost set of radiators for a design flow temperature: up to 4 in a room, priced with a fitting cost for each, that fit on the walls clear of doors and low windows. Sizes, outputs and prices can be edited. Windows are taken to have their head 2.1 m above the floor.
 - Fan coils have an output in W/K at low, medium and high fan speed: the datasheet output divided by the difference between the mean water and room temperatures it was rated at. *Auto size radiators* keeps them, and sizes radiators for the heat they do not cover.
 - With EN 12831 ventilation, emitters can be sized on the zone or the room heat losses. Sized on the zone value, *flow temperature uplift* shows how much higher the flow temperature has to be to cover every room's own (higher) heat loss, and which room sets it.
