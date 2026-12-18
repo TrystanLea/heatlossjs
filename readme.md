@@ -32,8 +32,8 @@ For the desktop version, which needs no web server, see [below](#desktop-version
 
 In a page in `www`, load the heatloss.js tool with the following:
 
-    <script src="misc/jquery-3.7.1.min.js"></script>
-    <script src="misc/vue-3.5.47.global.prod.js"></script>
+    <script src="lib/jquery-3.7.1.min.js"></script>
+    <script src="lib/vue-3.5.47.global.prod.js"></script>
     
     <script type="text/javascript" src="files/config_new.js"></script>
     <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
