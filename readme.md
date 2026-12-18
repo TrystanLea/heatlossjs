@@ -35,14 +35,14 @@ In a page in `www`, load the heatloss.js tool with the following:
     <script src="lib/jquery-3.7.1.min.js"></script>
     <script src="lib/vue-3.5.47.global.prod.js"></script>
     
-    <script type="text/javascript" src="files/config_new.js"></script>
+    <script type="text/javascript" src="examples/config_new.js"></script>
     <link rel="stylesheet" type="text/css" href="heatlossjs/style.css" />
     <div id="heatloss"></div>
     <script type="text/javascript" src="heatlossjs/calc.js"></script>
     <script>
     var cachev = 1;     // change to have browsers fetch a new version of the tool
     var config = null;
-    $.getJSON("files/heatlossjs_midterrace_24Jul1826.json", function(building) {
+    $.getJSON("examples/heatlossjs_midterrace_24Jul1826.json", function(building) {
         config = building;
         // model.js starts the tool as it loads, from config
         var script = document.createElement("script");
@@ -51,7 +51,7 @@ In a page in `www`, load the heatloss.js tool with the following:
     });
     </script>
 
-The building is defined in the JSON file, here the [mid terrace example](www/files/heatlossjs_midterrace_24Jul1826.json). Use *Save* in the tool to make one of your own.
+The building is defined in the JSON file, here the [mid terrace example](www/examples/heatlossjs_midterrace_24Jul1826.json). Use *Save* in the tool to make one of your own.
 
 ### Ventilation heat loss
 

@@ -17,7 +17,7 @@
     <i>See linked resources at the bottom for more information on how to use this tool</i><br>
     <a href="floorplan.html">Try the new floor plan builder</a>
     <br><br>
-    <script type="text/javascript" src="files/config_new.js?v=320"></script>
+    <script type="text/javascript" src="examples/config_new.js?v=320"></script>
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -76,7 +76,7 @@ if (window.location.search.indexOf("load=floorplan")!=-1) {
 if (floorplan_config) {
     start(floorplan_config);
 } else {
-    $.getJSON("files/heatlossjs_midterrace_24Jul1826.json?v="+cachev).done(start).fail(function() {
+    $.getJSON("examples/heatlossjs_midterrace_24Jul1826.json?v="+cachev).done(start).fail(function() {
         $("#heatloss").text("Could not load the example. The page needs to be opened from a web server, not as a file.");
     });
 }

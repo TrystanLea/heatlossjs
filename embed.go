@@ -13,7 +13,7 @@ import (
 //go:embed www/floorplan/*.js www/floorplan/*.css
 //go:embed www/heatlossjs/*.js www/heatlossjs/*.css www/heatlossjs/*.html www/heatlossjs/*.png
 //go:embed www/lib/jquery-3.7.1.min.js www/lib/vue-3.5.47.global.prod.js www/lib/icon.svg
-//go:embed www/files/config_new.js www/files/heatlossjs_midterrace_24Jul1826.json
+//go:embed www/examples/config_new.js www/examples/heatlossjs_midterrace_24Jul1826.json
 var embedded embed.FS
 
 // Files is the content of www/, with paths as the pages use them
