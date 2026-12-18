@@ -1,6 +1,6 @@
 # Spruce report import
 
-Turns a Spruce "Heat Loss Report & System Design" PDF into a heatlossjs file with a floor plan, which opens in [floorplan.html](../../floorplan.html) and the table view.
+Turns a Spruce "Heat Loss Report & System Design" PDF into a heatlossjs file with a floor plan, which opens in [floorplan.html](../../www/floorplan.html) and the table view.
 
     python3 tools/spruce_import/spruce_import.py "report.pdf" -o out.heatlossjs.json [--emitters existing|proposed] [--debug]
 

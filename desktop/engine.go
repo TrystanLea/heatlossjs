@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 
 	heatlossjs "github.com/TrystanLea/heatlossjs"
@@ -55,7 +56,7 @@ func newEngine() (*engine, error) {
 		return nil, err
 	}
 	for _, name := range scripts {
-		src, err := heatlossjs.Files.ReadFile(name)
+		src, err := fs.ReadFile(heatlossjs.Files, name)
 		if err != nil {
 			return nil, err
 		}

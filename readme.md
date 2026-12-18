@@ -4,7 +4,33 @@ A small open source room by room heat loss calculator
 
 ![heatlossjs.png](heatlossjs.png)
 
-Create html page, load heatloss.js tool with the following:
+### Install on a web server
+
+Only the [www/](www/) folder is for the web server. Clone the repository outside the web root and link to `www` from it. With Apache on Linux:
+
+    sudo mkdir -p /opt/openenergymonitor
+    sudo chown $USER /opt/openenergymonitor
+    cd /opt/openenergymonitor
+    git clone https://github.com/TrystanLea/heatlossjs.git
+    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
+
+Then open `http://localhost/heatlossjs`, if `/var/www` is the web root. If it is `/var/www/html`, the default on Debian and Ubuntu, make the link there instead. Apache needs `Options FollowSymLinks` for the folder, which is also the default. To update, run `git pull` in `/opt/openenergymonitor/heatlossjs`.
+
+#### Moving an older install
+
+Older versions were cloned straight into the web root. Move the clone out and put the link in its place, the address stays the same:
+
+    sudo mkdir -p /opt/openenergymonitor
+    sudo mv /var/www/heatlossjs /opt/openenergymonitor/heatlossjs
+    cd /opt/openenergymonitor/heatlossjs
+    git pull
+    sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
+
+For the desktop version, which needs no web server, see [below](#desktop-version).
+
+### Use in your own page
+
+In a page in `www`, load the heatloss.js tool with the following:
 
     <script src="misc/jquery-3.7.1.min.js"></script>
     <script src="misc/vue-3.5.47.global.prod.js"></script>
@@ -27,16 +53,16 @@ The Ventilation section selects how ventilation heat loss is calculated:
 
 ### Floor plan builder
 
-Open [floorplan.html](floorplan.html) to draw the building instead of typing in each element. The floor plan code lives in [floorplan/](floorplan/) and uses the shared calculation in heatlossjs/calc.js.
+Open [floorplan.html](www/floorplan.html) to draw the building instead of typing in each element. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
 
 - Drag to draw rooms on a grid, rooms that touch (or are within the wall gap) share a wall automatically.
 - Rooms are drawn to their inside dimensions and walls are drawn with their thickness: the gap between two rooms is the internal wall, external and party walls are drawn outwards at a default thickness that can be changed per wall. Floor and ceiling area that sits over or under a wall on the next storey is not counted as exposed floor or roof.
 - Click on walls to add windows and doors, click a wall to mark it as a party wall or change its construction.
 - Add floors, the floor below is shown faintly to trace over. Floors and ceilings between rooms are worked out from the overlap, with ground below the bottom floor and roof above any area not covered.
 - Wall orientations come from the north arrow.
-- Heat loss is calculated as you go using the same calculation (heatlossjs/calc.js), and shown as a heat map on the plan.
+- Heat loss is calculated as you go using the same calculation (www/heatlossjs/calc.js), and shown as a heat map on the plan.
 
-- Radiators are picked by type (K1, P+, K2, K3), height and width from a library of typical outputs, in [floorplan/radiator_library.js](floorplan/radiator_library.js). The name and output can still be typed in for a particular make.
+- Radiators are picked by type (K1, P+, K2, K3), height and width from a library of typical outputs, in [www/floorplan/radiator_library.js](www/floorplan/radiator_library.js). The name and output can still be typed in for a particular make.
 - *Emitters* lists the radiators and underfloor heating by room. *Auto size radiators* works out the lowest cost set of radiators for a design flow temperature: up to 4 in a room, priced with a fitting cost for each, that fit on the walls clear of doors and low windows. Sizes, outputs and prices can be edited. Windows are taken to have their head 2.1 m above the floor.
 - Fan coils have an output in W/K at low, medium and high fan speed: the datasheet output divided by the difference between the mean water and room temperatures it was rated at. *Auto size radiators* keeps them, and sizes radiators for the heat they do not cover.
 - With EN 12831 ventilation, emitters can be sized on the zone or the room heat losses. Sized on the zone value, *flow temperature uplift* shows how much higher the flow temperature has to be to cover every room's own (higher) heat loss, and which room sets it.
@@ -121,10 +147,10 @@ To build the downloads for all systems into desktop/dist, with Go 1.26 or later:
 
 Examples: 
 
-- [midterrace_data.js](files/midterrace_data.js)
-- [bothylab_data.js](files/bothylab_data.js)
-- [mainhouse_data.js](files/mainhouse_data.js)
-- [study_data.js](files/study_data.js)
+- [Mid terrace](www/files/heatlossjs_midterrace_24Jul1826.json)
+- [Bothy](www/files/heatlossjs_bothylab_5Apr1456.json)
+- [Main house](www/files/heatlossjs_mainhouse_5Apr1541.json)
+- [Study](www/files/heatlossjs_study_5Apr1604.json)
 
 Examples with notes on input values:
 

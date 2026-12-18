@@ -10,7 +10,7 @@ var fs = require("fs");
 var path = require("path");
 var vm = require("vm");
 
-var root = path.join(__dirname, "..", "..");
+var root = path.join(__dirname, "..", "..", "www");
 var input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 var out = process.argv[3];
 
