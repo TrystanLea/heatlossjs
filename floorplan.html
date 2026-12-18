@@ -206,6 +206,14 @@
           <template v-else-if="solver.balanced">Balanced after {{ solver.steps }} steps</template>
           <template v-else>Paused at step {{ solver.steps }}</template>
         </span>
+        <template v-if="solve_water">
+          <label class="fp-solve-field" title="Flow temperature at the design outside temperature. Sets the mean water temperature and flow rate in Building, Heat pump.">Flow
+            <input type="number" step="0.5" :value="solve_water.flow" :disabled="solver.running" @change="set_solve_water(1*$event.target.value, solve_water.dT)"><span>°C</span></label>
+          <label class="fp-solve-field" title="Flow to return difference at the design outside temperature. Sets the mean water temperature and flow rate in Building, Heat pump.">ΔT
+            <input type="number" step="0.5" min="0.5" :value="solve_water.dT" :disabled="solver.running" @change="set_solve_water(solve_water.flow, 1*$event.target.value)"><span>K</span></label>
+        </template>
+        <button v-if="solved_rooms && !solver.running" class="fp-solve-reset" @click="reset_temperatures"
+          :title="'Put back the temperatures '+(solved_rooms==1 ? 'one room' : solved_rooms+' rooms')+' had before solving'">Reset temperatures</button>
       </div>
 
       <div class="fp-zoom">
@@ -432,9 +440,25 @@
           <template v-if="selected_wall.item!==null">
             <div class="fp-field">
               <label>Construction</label>
-              <select :value="selected_wall.type" @change="set_wall_type(selected_wall, $event.target.value)">
-                <option v-for="t in element_type_names" :key="t" :value="t">{{ t }} ({{ plan.element_type[t].uvalue }})</option>
-              </select>
+              <div class="fp-type-pick">
+                <select :value="selected_wall.type" @change="set_wall_type(selected_wall, $event.target.value)">
+                  <option v-for="t in element_type_names" :key="t" :value="t">{{ t }} ({{ plan.element_type[t].uvalue }})</option>
+                </select>
+                <button class="fp-link" @click="toggle_type_edit(selected_wall.type)" title="Change the name or U-value of this construction">{{ type_edit==selected_wall.type ? 'Done' : 'Edit' }}</button>
+              </div>
+            </div>
+            <div class="fp-type-edit" v-if="type_edit && type_edit==(selected_wall.type) && plan.element_type[type_edit]">
+              <div class="fp-grid2">
+                <div class="fp-field">
+                  <label>Name</label>
+                  <input type="text" :value="type_edit" @change="rename_type(type_edit, $event)">
+                </div>
+                <div class="fp-field">
+                  <label>U-value</label>
+                  <div class="fp-unit"><input type="number" step="0.01" min="0" v-model.number="plan.element_type[type_edit].uvalue" @change="commit"><span>W/m²K</span></div>
+                </div>
+              </div>
+              <small class="fp-muted">Changes apply to everything built from this construction<template v-if="type_use_count(type_edit)">: {{ type_use_count(type_edit) }} element{{ type_use_count(type_edit)==1 ? '' : 's' }}</template>.</small>
             </div>
             <div class="fp-field" v-if="selected_wall.kind=='external'">
               <label>Other side is</label>
@@ -521,10 +545,26 @@
           </div>
           <div class="fp-field">
             <label>Construction</label>
-            <select :value="selected_opening.type || ''" @change="selected_opening.type = $event.target.value || null; commit()">
-              <option value="">Default ({{ selected_opening.kind=='door' ? plan.defaults.door : plan.defaults.window }})</option>
-              <option v-for="t in element_type_names" :key="t" :value="t">{{ t }} ({{ plan.element_type[t].uvalue }})</option>
-            </select>
+            <div class="fp-type-pick">
+              <select :value="selected_opening.type || ''" @change="selected_opening.type = $event.target.value || null; commit()">
+                <option value="">Default ({{ selected_opening.kind=='door' ? plan.defaults.door : plan.defaults.window }})</option>
+                <option v-for="t in element_type_names" :key="t" :value="t">{{ t }} ({{ plan.element_type[t].uvalue }})</option>
+              </select>
+              <button class="fp-link" @click="toggle_type_edit(selected_opening.type || plan.defaults[selected_opening.kind])" title="Change the name or U-value of this construction">{{ type_edit==(selected_opening.type || plan.defaults[selected_opening.kind]) ? 'Done' : 'Edit' }}</button>
+            </div>
+          </div>
+          <div class="fp-type-edit" v-if="type_edit && type_edit==(selected_opening.type || plan.defaults[selected_opening.kind]) && plan.element_type[type_edit]">
+            <div class="fp-grid2">
+              <div class="fp-field">
+                <label>Name</label>
+                <input type="text" :value="type_edit" @change="rename_type(type_edit, $event)">
+              </div>
+              <div class="fp-field">
+                <label>U-value</label>
+                <div class="fp-unit"><input type="number" step="0.01" min="0" v-model.number="plan.element_type[type_edit].uvalue" @change="commit"><span>W/m²K</span></div>
+              </div>
+            </div>
+            <small class="fp-muted">Changes apply to everything built from this construction<template v-if="type_use_count(type_edit)">: {{ type_use_count(type_edit) }} element{{ type_use_count(type_edit)==1 ? '' : 's' }}</template>.</small>
           </div>
           <div class="fp-row">
             <label class="fp-check"><input type="radio" value="window" v-model="selected_opening.kind" @change="commit"> Window</label>
@@ -646,10 +686,10 @@
                   <input type="number" step="0.1" min="1" v-model.number="plan.ventilation.fdir" @change="commit">
                 </div>
               </div>
-              <div class="fp-field" title="EN 12831 gives a higher room value (wind facing rooms, formula 17, for sizing emitters) and a lower zone value (whole building average, formula 16). The building heat load and annual demand always use the zone value.">
+              <div class="fp-field" title="EN 12831 gives a higher room value (wind facing rooms, formula 17) and a lower zone value (whole building average, formula 16). The building heat load, annual demand and emitter sizing always use the zone value; the room value gives the flow temperature uplift.">
                 <label>Room heat losses use</label>
                 <select v-model="plan.ventilation.room_heat_basis" @change="commit">
-                  <option value="room">Room value (formula 17), for sizing emitters</option>
+                  <option value="room">Room value (formula 17)</option>
                   <option value="zone">Zone value (formula 16)</option>
                 </select>
               </div>
@@ -746,17 +786,11 @@
             <div :title="'Flow temperature that gives the mean water temperature at '+plan.heatpump_flow_rate+' L/min with all emitters at full output'"><span>Design flow temperature</span><b>{{ fmt(calc.heatpump_flow_temperature,1) }}°C</b></div>
             <div><span>Return temperature at {{ plan.heatpump_flow_rate }} L/min</span><b>{{ fmt(2*calc.heating_MWT-calc.heatpump_flow_temperature,1) }}°C</b></div>
             <div><span>Output at {{ plan.heating_MWT }}°C mean water temperature</span><b>{{ fmt(calc.house.total_heat_output) }} W</b></div>
-            <div><span>Sum of room heat losses</span><b>{{ fmt(calc.house.heatloss) }} W</b></div>
+            <div title="Each room's share of it is what its emitters are sized on"><span>Building heat loss</span><b>{{ fmt(calc.house.building_heatloss) }} W</b></div>
           </div>
         </template>
 
-        <div class="fp-field fp-basis" v-if="calc.ventilation_method=='en12831'" title="Also in Building, Ventilation. The zone value is each room's share of the whole building's heat loss, which is what the heat pump has to supply. The room value is higher: it allows for the most air any one room could see.">
-          <label>Size emitters on</label>
-          <select v-model="plan.ventilation.room_heat_basis" @change="commit">
-            <option value="zone">Zone: each room's share of the building heat loss</option>
-            <option value="room">Room: each room's own highest heat loss</option>
-          </select>
-        </div>
+        <p class="fp-muted" v-if="calc.ventilation_method=='en12831'">Emitters are sized on each room's share of the building heat loss (the EN 12831 zone value), which is what the heat pump supplies. The uplift shows the flow temperature for each room's own higher heat loss.</p>
 
         <flow-uplift v-if="has_radiators && emitter_flow && calc.ventilation_method=='en12831'" :flow="emitter_flow" :design="calc.heatpump_flow_temperature" :rooms="plan.rooms"></flow-uplift>
 
@@ -799,17 +833,18 @@
                     <div>{{ radiator_list(row.radiators) }}</div>
                     <small class="fp-muted" v-if="row.included && row.room.radiators.length && radiator_list(row.room.radiators)!=radiator_list(row.radiators)">now {{ radiator_list(row.room.radiators) }}</small>
                     <small class="fp-muted" v-if="row.room.ufh.length"> with underfloor heating</small></td>
-                  <td :class="['num', row.included ? (row.short ? 'short' : 'ok') : '']">{{ fmt(row.output) }}</td>
+                  <td :class="['num', row.included ? (row.short ? 'short' : (row.below ? 'below' : 'ok')) : '']" :title="row.below ? 'Below this room\'s own heat loss at '+fmt(sizing.flow_temperature,1)+'°C flow: the warmer rooms next to it make up the rest' : ''">{{ fmt(row.output) }}</td>
                   <td class="num">{{ row.need>0 ? fmt(row.need) : '-' }}</td>
                   <td class="num">{{ row.included ? fmt(row.price) : '-' }}</td>
                 </tr>
-                <tr class="fp-total-row"><td></td><td>{{ sizing.total.radiators }} radiators</td><td class="num">{{ fmt(sizing.total.output) }}</td><td></td><td class="num">{{ fmt(sizing.total.price) }}</td></tr>
+                <tr class="fp-total-row"><td></td><td>{{ sizing.total.radiators }} radiators</td><td class="num">{{ fmt(sizing.total.output) }}</td><td class="num">{{ fmt(sizing.total.need) }}</td><td class="num">{{ fmt(sizing.total.price) }}</td></tr>
                 <tr><td></td><td colspan="3">With fitting</td><td class="num">{{ fmt(sizing.total.cost) }}</td></tr>
                 <tr v-if="sizing.total.current_radiators"><td></td><td colspan="3">Same rooms as they are now, bought new and fitted <small class="fp-muted">{{ sizing.total.current_radiators }} radiators</small></td><td class="num" :title="sizing.total.current_cost===null ? 'Some of the radiators on the plan are not in the price list' : ''">{{ sizing.total.current_cost===null ? 'not priced' : fmt(sizing.total.current_cost) }}</td></tr>
               </tbody>
             </table>
             <p class="fp-muted">The heat loss of rooms without emitters is added to the rooms next to them.</p>
-            <flow-uplift v-if="calc.ventilation_method=='en12831'" :flow="sizing.flow" :design="plan.sizing.flow" :rooms="plan.rooms"></flow-uplift>
+            <p class="fp-note" v-if="sizing.lowered">As the sizes come in steps, these emitters give more than the house needs at the design {{ fmt(plan.sizing.flow,1) }}°C. They meet the heat loss of the whole house at <b>{{ fmt(sizing.flow_temperature,1) }}°C</b> flow: the outputs above are at that, and applying sets it.<template v-if="sizing.rows.some(function(r){ return r.below; })"> Rooms in amber are then below their own heat loss, and rely on heat from the warmer rooms next to them: Solve temperatures shows where they settle.</template></p>
+            <flow-uplift v-if="calc.ventilation_method=='en12831'" :flow="sizing.flow" :design="sizing.flow_temperature" :rooms="plan.rooms"></flow-uplift>
             <button class="primary" @click="apply_sizing">Apply to the plan</button>
             <p class="fp-muted">Replaces the radiators in the ticked rooms, keeps their fan coils, and sets the mean water temperature to {{ fmt(sizing.MWT,1) }}°C and the flow rate to {{ fmt(sizing.flow_rate,1) }} L/min. Undo puts them back.</p>
           </template>
@@ -907,7 +942,7 @@
             <tr v-if="calc.house.vent.qv_sup_z>0"><td>Supply air temperature <small class="fp-muted">{{ fmt(calc.ventilation.heat_recovery) }}% heat recovery</small></td><td class="num">{{ fmt(calc.house.vent.T_sup,1) }}°C</td></tr>
             <tr><td>Ventilation heat loss, sum of rooms</td><td class="num">{{ fmt(calc.house.ventilation_heat_room) }} W</td></tr>
             <tr><td>Ventilation heat loss, zone</td><td class="num">{{ fmt(calc.house.ventilation_heat_zone) }} W</td></tr>
-            <tr v-if="calc.ventilation.room_heat_basis=='room'"><td>Sum of room heat losses <small class="fp-muted">for sizing emitters</small></td><td class="num">{{ fmt(calc.house.heatloss) }} W</td></tr>
+            <tr v-if="calc.ventilation.room_heat_basis=='room'"><td>Sum of room heat losses <small class="fp-muted">room values</small></td><td class="num">{{ fmt(calc.house.heatloss) }} W</td></tr>
           </table>
         </template>
 

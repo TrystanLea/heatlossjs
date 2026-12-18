@@ -96,6 +96,8 @@ var app = Vue.createApp({
         last_size: { window: {width:1.2, height:1.2}, door: {width:0.9, height:2.0} },
         new_boundary: { name: "", temperature: 10 },
         lib_choice: "",
+        // Construction being edited from the Selection panel, by name
+        type_edit: null,
         // Side panel: full element list in the room breakdown, and which Building sections are open
         show_all_elements: false,
         sections: { conditions: true, ventilation: true, vent_advanced: false, floors: true, types: true, defaults: false, plan: false },
@@ -327,7 +329,8 @@ var app = Vue.createApp({
         },
         // Emitters tab: each heated room with its radiators and underfloor heating
         emitter_rooms: function() {
-            var self = this, list = [];
+            var self = this, list = [], need = {};
+            if (this.emitter_flow) this.emitter_flow.rooms.forEach(function(f) { need[f.id] = f.zone_heat; });
             this.heated_rooms.forEach(function(room) {
                 var rc = self.room_calc(room);
                 if (!rc || !(room.radiators.length || room.ufh.length)) return;
@@ -341,7 +344,7 @@ var app = Vue.createApp({
                 }).concat(room.ufh.map(function(u, i) {
                     return { key: 'u'+i, name: "Underfloor heating", heat50k: null, heat: heat(rc.ufh[i]), note: u.area+" m²" };
                 }));
-                list.push({ room: room, emitters: emitters, output: rc.total_heat_output, heat: rc.heat });
+                list.push({ room: room, emitters: emitters, output: rc.total_heat_output, heat: need[room.id]!==undefined ? need[room.id] : rc.heat });
             });
             return list;
         },
@@ -372,8 +375,16 @@ var app = Vue.createApp({
                 return { id: r.id, name: names[r.id], temperature: 1*r.temperature, radiators: r.radiators, ufh: r.ufh };
             }), 2*(calc.heatpump_flow_temperature-calc.heating_MWT));
         },
-        sizing_basis: function() {
-            return this.calc && this.calc.ventilation_method=="en12831" ? this.plan.ventilation.room_heat_basis : "room";
+        // Flow temperature and flow to return difference the solver runs at, from the mean
+        // water temperature and flow rate in Building
+        solve_water: function() {
+            if (!this.calc || !this.has_radiators) return null;
+            var flow = this.calc.heatpump_flow_temperature;
+            return { flow: Math.round(flow*10)/10, dT: Math.round(20*(flow-this.calc.heating_MWT))/10 };
+        },
+        // Rooms the solver has changed the temperature of, that can be put back
+        solved_rooms: function() {
+            return this.plan.rooms.filter(function(r) { return r.before_solve; }).length;
         },
         sizing_catalogue: function() {
             return this.plan.sizing.catalogue || auto_sizer.catalogue();
@@ -392,7 +403,7 @@ var app = Vue.createApp({
             if (!this.show_sizer || !this.calc || this.sizing_problem) return null;
             JSON.stringify(this.plan);
             var plan = Vue.toRaw(this.plan);
-            return auto_sizer.propose(plan, Vue.toRaw(this.calc), this.analysis.names, plan.sizing, this.sizing_basis);
+            return auto_sizer.propose(plan, Vue.toRaw(this.calc), this.analysis.names, plan.sizing);
         },
         max_wm2: function() {
             return 100;
@@ -655,6 +666,35 @@ var app = Vue.createApp({
             var self = this;
             requestAnimationFrame(function(){ self.solver_frame(); });
         },
+        // Set the mean water temperature and the flow rate that give this flow temperature and
+        // flow to return difference with the emitters' output at that mean water temperature
+        set_solve_water: function(flow, dT) {
+            if (!(flow>0) || !(dT>0) || !this.calc) return;
+            var cfg = M.clone(this.analysis.config);
+            cfg.heating_MWT = flow - dT/2;
+            config = cfg;
+            try {
+                calculate();
+            } catch (e) {
+                console.error(e);
+                return;
+            }
+            this.plan.heating_MWT = M.round(flow - dT/2, 2);
+            var output = cfg.house.total_heat_output;
+            if (output>0) this.plan.heatpump_flow_rate = M.round(output/dT/4150*60, 2);
+            this.commit();
+        },
+        // Put back the temperatures rooms had before they were first solved
+        reset_temperatures: function() {
+            if (this.solver.running) this.stop_solver(false);
+            this.plan.rooms.forEach(function(r) {
+                if (!r.before_solve) return;
+                r.temperature = r.before_solve.temperature;
+                r.temp_auto = r.before_solve.temp_auto;
+                delete r.before_solve;
+            });
+            this.commit();
+        },
         // Stopping keeps the temperatures reached so far, undo puts the old ones back
         stop_solver: function(keep) {
             this.solver.running = false;
@@ -668,6 +708,7 @@ var app = Vue.createApp({
             this.plan.rooms.forEach(function(r) {
                 var cr = cfg.rooms[names[r.id]];
                 if (!r.heated || !cr) return;
+                if (!r.before_solve) r.before_solve = { temperature: r.temperature, temp_auto: !!r.temp_auto };
                 r.temperature = M.round(cr.temperature, 2);
                 r.temp_auto = false;
             });
@@ -1580,6 +1621,7 @@ var app = Vue.createApp({
             this.sel = s;
             this.multi = [];
             this.tab = 'details';
+            this.type_edit = null;
             if (s && s.kind=='opening') {
                 var op = this.selected_opening;
                 if (op) this.last_size[op.kind] = { width: op.width, height: op.height };
@@ -1625,6 +1667,7 @@ var app = Vue.createApp({
         },
         on_room_temperature: function(r) {
             r.temp_auto = false;
+            delete r.before_solve;
         },
         set_heated: function(r, heated) {
             r.heated = heated;
@@ -1994,6 +2037,7 @@ var app = Vue.createApp({
                 e.target.value = old_name;
                 return;
             }
+            if (this.type_edit==old_name) this.type_edit = new_name;
             var types = {};
             for (var z in plan.element_type) types[z==old_name ? new_name : z] = plan.element_type[z];
             plan.element_type = types;
@@ -2012,6 +2056,16 @@ var app = Vue.createApp({
             });
             plan.openings.forEach(function(o){ if (o.type) o.type = swap(o.type); });
             this.commit();
+        },
+        toggle_type_edit: function(name) {
+            this.type_edit = this.type_edit==name ? null : name;
+        },
+        // How many elements in the last calculation use a construction
+        type_use_count: function(name) {
+            if (!this.calc || !this.calc.elements) return 0;
+            var n = 0, els = this.calc.elements;
+            for (var z in els) if (els[z] && els[z].type==name) n++;
+            return n;
         },
         type_in_use: function(name) {
             var plan = this.plan;

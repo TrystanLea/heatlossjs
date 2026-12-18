@@ -3,7 +3,7 @@
 // =========================================
 // needs():   the heat each room's emitters have to give on the EN 12831 zone and room values
 // required_flow(): the flow temperature the emitters need for those
-// propose(): the cheapest radiators that meet the needs at a design flow temperature and fit on the walls
+// propose(): the cheapest radiators that meet the zone needs at a design flow temperature and fit on the walls
 //
 // Requires: calc.js (radiator_heat, ufh_heat), floorplan_model.js
 var auto_sizer = (function() {
@@ -11,6 +11,7 @@ var auto_sizer = (function() {
     var M = typeof floorplan_model!=='undefined' ? floorplan_model : require("./floorplan_model.js");
 
     var MAX_RADIATORS = 4;      // per room
+    var NEAR_PRICE = 15;        // £, extra paid for a set that gives less output but still enough
     var END_GAP = 0.1;          // m, for the valves, each end of a radiator
     var BELOW = 0.1, ABOVE = 0.05;  // m, clear under a radiator and between it and a window sill
     var WINDOW_HEAD = 2.1;      // m, top of windows above the floor: the plan has their height but not their sill
@@ -234,7 +235,16 @@ var auto_sizer = (function() {
         });
         for (var i=0; i<enough.length; i++) {
             var p = fit(enough[i]);
-            if (p) return { set: enough[i].set, places: p };
+            if (!p) continue;
+            // a smaller output for a little more, so that a room is not given far more than it needs
+            // because a larger size happens to be cheaper
+            var best = { set: enough[i].set, places: p, heat50k: enough[i].heat50k }, limit = cost(enough[i])+NEAR_PRICE;
+            for (var k=i+1; k<enough.length && cost(enough[k])<=limit; k++) {
+                if (enough[k].heat50k>=best.heat50k) continue;
+                var pk = fit(enough[k]);
+                if (pk) best = { set: enough[k].set, places: pk, heat50k: enough[k].heat50k };
+            }
+            return best;
         }
         var less = combos.filter(function(c) { return c.heat50k<heat50k; }).sort(function(a, b) { return b.heat50k-a.heat50k || cost(a)-cost(b); });
         for (var j=0; j<less.length; j++) {
@@ -258,9 +268,12 @@ var auto_sizer = (function() {
     }
 
     // ----------------------------------------------------------------------------------------
-    // Proposed schedule. names: { room id: name in calc }, basis: "zone" or "room"
+    // Proposed schedule. names: { room id: name in calc }
     // ----------------------------------------------------------------------------------------
-    function propose(plan, calc, names, settings, basis) {
+    // Sized on each room's share of the building heat loss (the EN 12831 zone value), which is what
+    // the heat pump has to supply. required_flow() gives the uplift for the higher room values.
+    function propose(plan, calc, names, settings) {
+        var basis = "zone";
         var sizes = settings.catalogue || catalogue();
         var usable = sizes.filter(function(c) { return c.use && c.price>0 && c.heat50k>0 && c.length>0 && c.height>0; })
                           .sort(function(a, b) { return b.length-a.length || b.height-a.height; });
@@ -314,7 +327,35 @@ var auto_sizer = (function() {
         var flow = required_flow(calc, rows.map(function(row) {
             return { id: row.room.id, name: names[row.room.id], temperature: row.room.temperature, radiators: row.radiators, ufh: row.room.ufh };
         }), 1*settings.dT);
+
+        // The sizes come in steps, so most rooms get more than they need and, all at the design flow
+        // temperature, would run warm. Run at the flow temperature at which the emitters give the heat
+        // loss of the whole house instead, if that is lower: a room left below its own loss
+        // is made up by the warmer rooms around it. short stays as at the design flow temperature.
+        var flow_temperature = 1*settings.flow, house = 0;
+        rows.forEach(function(row) { house += row.need; });
+        function house_output(m) {
+            return rows.reduce(function(sum, row) { return sum + output(row.radiators, row.room.ufh, m, row.room.temperature); }, 0);
+        }
+        if (house>0 && total.output>house+0.5) {
+            var lo = rows.reduce(function(t, row) { return Math.max(t, 1*row.room.temperature); }, 0), hi = MWT;
+            for (var i=0; i<40; i++) {
+                var mid = (lo+hi)/2;
+                if (house_output(mid)<house) lo = mid; else hi = mid;
+            }
+            // rounded up to 0.1 C, so as not to fall short of the house heat loss
+            flow_temperature = Math.min(flow_temperature, Math.ceil((hi+settings.dT/2)*10-1e-6)/10);
+            MWT = M.round(flow_temperature - settings.dT/2, 2);
+            total.output = 0;
+            rows.forEach(function(row) {
+                row.output = output(row.radiators, row.room.ufh, MWT, row.room.temperature);
+                row.below = row.included && !row.short && row.output<row.need-0.5;
+                total.output += row.output;
+            });
+        }
+        total.need = house;
         return { rows: rows, total: total, MWT: MWT, flow: flow,
+                 flow_temperature: flow_temperature, lowered: flow_temperature<1*settings.flow,
                  // L/min for the flow - return difference with every emitter at full output, as calc.js
                  flow_rate: settings.dT>0 ? total.output/settings.dT/4150*60 : null };
     }

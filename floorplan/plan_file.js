@@ -249,13 +249,15 @@ var plan_file = (function() {
 
         var heated = plan.rooms.filter(function(room) { return room.heated && cfg.rooms[a.names[room.id]]; });
         var has_emitters = heated.some(function(room) { return room.radiators.length || room.ufh.length; });
-        var flows = {};
+        // emitters are sized on the zone values, the room values give the flow temperature uplift
+        var flows = {}, needed = null;
         if (has_emitters) {
-            auto_sizer.required_flow(cfg, heated.map(function(room) {
+            needed = auto_sizer.required_flow(cfg, heated.map(function(room) {
                 return { id: room.id, name: a.names[room.id], temperature: 1*room.temperature, radiators: room.radiators, ufh: room.ufh };
-            }), 2*(cfg.heatpump_flow_temperature-cfg.heating_MWT)).rooms.forEach(function(f) { flows[f.id] = f; });
+            }), 2*(cfg.heatpump_flow_temperature-cfg.heating_MWT));
+            needed.rooms.forEach(function(f) { flows[f.id] = f; });
         }
-        var basis = en && plan.ventilation.room_heat_basis=="zone" ? "zone" : "room";
+        var basis = "zone";
 
         var rooms = heated.map(function(room) {
             var rc = cfg.rooms[a.names[room.id]], flow = flows[room.id];
@@ -296,7 +298,7 @@ var plan_file = (function() {
             conditions: {
                 outside_C: r(cfg.T.external, 1),
                 degree_days: r(cfg.degreedays, 0),
-                ventilation: en ? "EN 12831 (rooms on their "+basis+" values)" : "air changes per room"
+                ventilation: en ? "EN 12831 (rooms on their "+(plan.ventilation.room_heat_basis=="zone" ? "zone" : "room")+" values)" : "air changes per room"
             },
             building: {
                 heat_loss_W: r(h.building_heatloss, 0),
@@ -310,6 +312,9 @@ var plan_file = (function() {
                 mean_water_temperature_C: r(cfg.heating_MWT, 1),
                 flow_temperature_C: r(cfg.heatpump_flow_temperature, 1),
                 emitter_output_W: r(h.total_heat_output, 0),
+                // flow temperature the emitters need for the zone and the room heat losses
+                flow_needed_zone_C: r(needed.zone, 1),
+                flow_needed_room_C: en ? r(needed.room, 1) : null,
                 heat_pump: "Vaillant aroTHERM plus "+h.scop.kw+" kW",
                 space_heating_SCOP: r(h.scop.space_scop, 2),
                 hot_water_kWh: r(h.scop.water_kwh, 0),
@@ -334,6 +339,8 @@ var plan_file = (function() {
         out.push("Space heating     "+dp(b.space_heating_kWh,0)+" kWh/yr at "+dp(x.conditions.degree_days,0)+" degree days");
         if (h) {
             out.push("Emitters          "+dp(h.emitter_output_W,0)+" W at "+dp(h.mean_water_temperature_C,1)+" C mean water, "+dp(h.flow_temperature_C,1)+" C flow");
+            out.push("  flow needed     "+dp(h.flow_needed_zone_C,1)+" C for the zone heat losses"+
+                (h.flow_needed_room_C===null || h.flow_needed_zone_C===null ? "" : ", "+dp(h.flow_needed_room_C,1)+" C for the room heat losses (uplift "+(h.flow_needed_room_C-h.flow_needed_zone_C>=0 ? "+" : "")+dp(h.flow_needed_room_C-h.flow_needed_zone_C,1)+" C)"));
             out.push("Hot water         "+dp(h.hot_water_kWh,0)+" kWh/yr"+(h.hot_water_estimated ? ", estimated from floor area" : ""));
             out.push("Performance       SPF "+dp(h.SPF,2)+" ("+h.heat_pump+", declared SCOP: space "+dp(h.space_heating_SCOP,2)+", hot water "+dp(h.hot_water_SCOP,2)+")");
         } else {
@@ -356,7 +363,7 @@ var plan_file = (function() {
                 out.push(pad(r.name,w)+pad(dp(r.temperature_C,1),6,true)+pad(dp(r.area_m2,1),8,true)+pad(dp(r.heat_loss_W,0),9,true)+
                     (h ? pad(dp(r.emitters_needed_W,0),10,true)+pad(dp(r.emitter_output_W,0),10,true)+pad(dp(r.flow_temperature_needed_C,1),8,true) : ""));
             });
-            if (h) out.push("", "Needed: with a share of the loss of neighbouring rooms without emitters. Flow: the flow temperature that gives it.");
+            if (h) out.push("", "Needed: the zone heat loss, with a share of the loss of neighbouring rooms without emitters. Flow: the flow temperature that gives it.");
         }
         if (by_room) x.rooms.forEach(function(r) { table(r.name, r.elements, r.ventilation_W); });
         if (x.warnings.length) {
