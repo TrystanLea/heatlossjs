@@ -40,7 +40,7 @@ The Ventilation section selects how ventilation heat loss is calculated:
 
 ### Linux
 
-Build it from this repository. You need git and [Go](https://go.dev/dl/) 1.26 or later (check with `go version`).
+Build it from this repository. You need git and [Go](https://go.dev/dl/) 1.26 or later (check with `go version`). It downloads the exact version that the project needs if yours is older.
 
 1. Get the code:
 

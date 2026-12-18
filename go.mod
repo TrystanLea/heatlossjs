@@ -1,6 +1,6 @@
 module github.com/TrystanLea/heatlossjs
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/dop251/goja v0.0.0-20261217183848-33019b5bd0fd
