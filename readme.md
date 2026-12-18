@@ -11,7 +11,7 @@ An open source room by room heat loss calculator. Draw a floor plan, see the hea
 
 ## Floor plan builder
 
-Draw the building and its heat loss is worked out as you go. Use the [desktop version](#desktop-version), or open `floorplan.html` from a [web server](#install-on-a-web-server). It starts with an example house to explore. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
+Draw the building and its heat loss is worked out as you go. Use the [desktop version](#desktop-version), or a [web server](#install-on-a-web-server). It starts with an example house to explore. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
 
 - Drag to draw rooms on a grid, rooms that touch (or are within the wall gap) share a wall automatically.
 - Rooms are drawn to their inside dimensions and walls are drawn with their thickness: the gap between two rooms is the internal wall, external and party walls are drawn outwards at a default thickness that can be changed per wall. Floor and ceiling area that sits over or under a wall on the next storey is not counted as exposed floor or roof.
@@ -119,7 +119,7 @@ Only the [www/](www/) folder is for the web server. Clone the repository outside
     git clone https://github.com/TrystanLea/heatlossjs.git
     sudo ln -s /opt/openenergymonitor/heatlossjs/www /var/www/heatlossjs
 
-Then open `http://localhost/heatlossjs/floorplan.html`, if `/var/www` is the web root. If it is `/var/www/html`, the default on Debian and Ubuntu, make the link there instead. Apache needs `Options FollowSymLinks` for the folder, which is also the default. To update, run `git pull` in `/opt/openenergymonitor/heatlossjs`.
+Then open `http://localhost/heatlossjs`, if `/var/www` is the web root. If it is `/var/www/html`, the default on Debian and Ubuntu, make the link there instead. Apache needs `Options FollowSymLinks` for the folder, which is also the default. To update, run `git pull` in `/opt/openenergymonitor/heatlossjs`.
 
 ### Moving an older install
 
@@ -133,7 +133,7 @@ Older versions were cloned straight into the web root. Move the clone out and pu
 
 ## Table interface
 
-The original, minimal version of the tool, where the elements of each room are typed into a table. Open `index.html` from a web server, or choose *Table view* in the floor plan builder.
+The original, minimal version of the tool, where the elements of each room are typed into a table. Choose *Table view* in the floor plan builder to open the plan in it, or open `table.html` from a web server to start with an example.
 
 ![Table interface](heatlossjs.png)
 

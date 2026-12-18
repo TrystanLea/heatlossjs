@@ -2199,7 +2199,7 @@ var app = Vue.createApp({
             }
             // In the desktop version's window, open another without tabs
             var app_window = window.matchMedia("(display-mode: standalone)").matches;
-            window.open("index.html?load=floorplan", "_blank", app_window ? "popup,width=1100,height=900" : "");
+            window.open("table.html?load=floorplan", "_blank", app_window ? "popup,width=1100,height=900" : "");
         }
     }
 });

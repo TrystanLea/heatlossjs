@@ -35,7 +35,7 @@ func TestPagesAreComplete(t *testing.T) {
 	s := newServer(newLiveFiles())
 	defer s.Close()
 	links := regexp.MustCompile(`(?:src|href)="([^"#:{}]+)"|getJSON\("([^"]+)"|"(examples/[^"]+)"`)
-	for _, page := range []string{"floorplan.html", "index.html", "heatlossjs/template.html", "floorplan/floorplan.js"} {
+	for _, page := range []string{"floorplan.html", "index.html", "table.html", "heatlossjs/template.html", "floorplan/floorplan.js"} {
 		r, body := get(t, s.URL+"/"+page)
 		if r.StatusCode != 200 {
 			t.Fatalf("%s: status %d", page, r.StatusCode)

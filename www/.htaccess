@@ -1,0 +1,2 @@
+# Some Apache sites only have index.php as the default page
+DirectoryIndex index.html

@@ -9,7 +9,7 @@ import (
 
 // Files are listed one by one where a folder may also hold files that are not for release.
 //
-//go:embed www/index.html www/floorplan.html
+//go:embed www/index.html www/floorplan.html www/table.html
 //go:embed www/floorplan/*.js www/floorplan/*.css
 //go:embed www/heatlossjs/*.js www/heatlossjs/*.css www/heatlossjs/*.html www/heatlossjs/*.png
 //go:embed www/lib/jquery-3.7.1.min.js www/lib/vue-3.5.47.global.prod.js www/lib/icon.svg
