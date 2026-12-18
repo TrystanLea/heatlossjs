@@ -48,11 +48,50 @@ Saved files are standard heatlossjs json with the plan stored under a `floorplan
 
 [desktop/](desktop/) is a small Go program with the web app built in. It serves the app to your own computer and shows it in a window of its own, using Chrome, Edge, Brave or Chromium if one is installed, and otherwise a tab in the default browser. Only the similar systems search needs the internet.
 
-- **Windows**: run `heatlossjs-windows.exe`.
-- **macOS**: unpack the download for Apple silicon or Intel and open `heatlossjs`. As with other Mac apps, closing the window leaves it running, use Quit to stop it.
-- **Linux**: unpack the download and run `./heatlossjs`. `./heatlossjs -install` adds it to the applications menu.
+#### Linux
 
-It stops when its window is closed. In a browser tab, stop it from the terminal, or the page that opens if there is none. The downloads are not from an identified developer, so Windows and macOS will ask for confirmation the first time. Plans are autosaved separately from those in your normal browser, use *Save* to keep a copy as a file and *Open* to move one across. `-browser` uses the default browser instead.
+Build it from this repository. You need git and [Go](https://go.dev/dl/) 1.26 or later (check with `go version`).
+
+1. Get the code:
+
+       git clone https://github.com/TrystanLea/heatlossjs.git
+       cd heatlossjs
+
+2. Build the program and put it in `~/.local/bin`:
+
+       mkdir -p ~/.local/bin
+       go build -o ~/.local/bin/heatlossjs ./desktop
+
+3. Run it:
+
+       heatlossjs
+
+   If the command is not found, `~/.local/bin` is not on your `PATH`. Log out and back in, or run it as `~/.local/bin/heatlossjs`.
+
+4. Optional, add it to the applications menu:
+
+       heatlossjs -install
+
+To update, run `git pull` in the `heatlossjs` folder and repeat step 2.
+
+To try it without installing, or while changing the code, use `go run ./desktop` in the `heatlossjs` folder. The pages are built into the program, so stop it and run it again to see changes to them.
+
+If you have a ready built download instead (`heatlossjs-linux-x86_64.tar.gz`, or `heatlossjs-linux-arm64.tar.gz` for ARM), it does not need Go. In the folder it is in:
+
+    tar -xzf heatlossjs-linux-x86_64.tar.gz
+    ./heatlossjs
+
+#### macOS
+
+Unpack the download for Apple silicon or Intel and open `heatlossjs`. As with other Mac apps, closing the window leaves it running, use Quit to stop it.
+
+#### Windows
+
+Run `heatlossjs-windows.exe`.
+
+#### Using it
+
+On Linux and Windows it stops when its window is closed. In a browser tab, stop it from the terminal, or the page that opens if there is none. The downloads are not from an identified developer, so macOS and Windows will ask for confirmation the first time. Plans are autosaved separately from those in your normal browser, use *Save* to keep a copy as a file and *Open* to move one across. `-browser` uses the default browser instead.
 
 #### Working on a file, with an AI agent or other programs
 
@@ -76,7 +115,7 @@ Both point out outside walls that are closed in by the rooms around them, which 
 
 In a clone of this repository, keep your own houses in a `projects/` folder: git ignores it, so drawings and client details are not committed by accident.
 
-On Windows and macOS the command is the full path to the program, `heatlossjs-windows.exe` or `heatlossjs.app/Contents/MacOS/heatlossjs`.
+On macOS and Windows the command is the full path to the program, `heatlossjs.app/Contents/MacOS/heatlossjs` or `heatlossjs-windows.exe`.
 
 To build the downloads for all systems into desktop/dist, with Go 1.26 or later: `desktop/build.sh`. Build the macOS ones on a Mac if they are for others, as they need signing there. Pushing a version tag builds them on GitHub and adds them to a draft release. New files that the pages use have to be added to [embed.go](embed.go).
 
