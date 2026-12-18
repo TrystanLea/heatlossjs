@@ -14,6 +14,7 @@ import (
 //go:embed www/heatlossjs/*.js www/heatlossjs/*.css www/heatlossjs/*.html www/heatlossjs/*.png
 //go:embed www/lib/jquery-3.7.1.min.js www/lib/vue-3.5.47.global.prod.js www/lib/icon.svg
 //go:embed www/examples/config_new.js www/examples/heatlossjs_midterrace_24Jul1826.json
+//go:embed www/examples/heatlossjs_near_passivhaus_18Dec0906.json
 var embedded embed.FS
 
 // Files is the content of www/, with paths as the pages use them

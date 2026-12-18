@@ -62,6 +62,8 @@ The Ventilation section selects how ventilation heat loss is calculated:
 
 ### Floor plan builder
 
+![Floor plan builder](heatlossjs2D.png)
+
 Open [floorplan.html](www/floorplan.html) to draw the building instead of typing in each element. The floor plan code lives in [www/floorplan/](www/floorplan/) and uses the shared calculation in www/heatlossjs/calc.js.
 
 - Drag to draw rooms on a grid, rooms that touch (or are within the wall gap) share a wall automatically.

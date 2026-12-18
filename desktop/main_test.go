@@ -34,8 +34,8 @@ func get(t *testing.T, url string) (*http.Response, string) {
 func TestPagesAreComplete(t *testing.T) {
 	s := newServer(newLiveFiles())
 	defer s.Close()
-	links := regexp.MustCompile(`(?:src|href)="([^"#:{}]+)"|getJSON\("([^"]+)"`)
-	for _, page := range []string{"floorplan.html", "index.html", "heatlossjs/template.html"} {
+	links := regexp.MustCompile(`(?:src|href)="([^"#:{}]+)"|getJSON\("([^"]+)"|"(examples/[^"]+)"`)
+	for _, page := range []string{"floorplan.html", "index.html", "heatlossjs/template.html", "floorplan/floorplan.js"} {
 		r, body := get(t, s.URL+"/"+page)
 		if r.StatusCode != 200 {
 			t.Fatalf("%s: status %d", page, r.StatusCode)
@@ -43,7 +43,7 @@ func TestPagesAreComplete(t *testing.T) {
 		found := 0
 		for _, m := range links.FindAllStringSubmatch(body, -1) {
 			found++
-			link := m[1] + m[2]
+			link := m[1] + m[2] + m[3]
 			r, _ := get(t, s.URL+"/"+link)
 			if r.StatusCode != 200 {
 				t.Errorf("%s uses %s: status %d", page, link, r.StatusCode)

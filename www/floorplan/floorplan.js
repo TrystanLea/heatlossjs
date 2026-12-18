@@ -4,6 +4,7 @@
 // =========================================
 var M = floorplan_model;
 var STORAGE_KEY = "heatlossjs_floorplan";
+var EXAMPLE = "examples/heatlossjs_near_passivhaus_18Dec0906.json";
 
 // calculate() in calc.js works on this global
 var config = {};
@@ -27,6 +28,14 @@ function load_saved_plan() {
         if (s) return JSON.parse(s);
     } catch (e) {}
     return null;
+}
+
+// The plan of the example house. The browser checks for a newer one each time, as it has no ?v=
+function fetch_example() {
+    return fetch(EXAMPLE, { cache: 'no-cache' }).then(function(r) {
+        if (!r.ok) throw new Error("status "+r.status);
+        return r.json();
+    }).then(plan_file.read);
 }
 
 function download_data(filename, data) {
@@ -58,13 +67,13 @@ var live = null;
 var live_contents = null;   // as last read, for what it has besides the plan
 
 var saved_plan = live_id ? M.default_plan() : load_saved_plan();
-var first_visit = !saved_plan;
+var example_plan = null;    // shown on a first visit, see the end of this file
 
 var app = Vue.createApp({
     template: '#floorplan-template',
 
     data: function() { return {
-        plan: plan_file.normalize(saved_plan || M.example_plan()),
+        plan: plan_file.normalize(saved_plan || example_plan || M.default_plan()),
         level_id: null,
         tool: 'select',
         sel: null,
@@ -88,7 +97,7 @@ var app = Vue.createApp({
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
         similar: { loading: false, error: null, result: null, arotherm: false, key: "", spf: null, request: 0, sort: "spf", desc: true },
-        show_intro: first_visit,
+        show_intro: !!example_plan,
         dim_edit: null,
         history: [],
         history_index: -1,
@@ -2152,7 +2161,10 @@ var app = Vue.createApp({
         },
         file_example: function() {
             if (this.plan.rooms.length && !confirm("Load the example house? Unsaved changes to this plan will be lost.")) return;
-            this.load_plan(M.example_plan());
+            var self = this;
+            fetch_example().then(function(plan) { self.load_plan(plan); }).catch(function() {
+                alert("Could not load the example house");
+            });
         },
         file_save: function() {
             var date = new Date();
@@ -2237,4 +2249,6 @@ app.component('radiator-picker', {
     }
 });
 
-app.mount('#floorplan-mount');
+// On a first visit start with the example house, or an empty plan if it can't be loaded
+(saved_plan ? Promise.resolve() : fetch_example().then(function(plan) { example_plan = plan; }).catch(function() {}))
+    .then(function() { app.mount('#floorplan-mount'); });

@@ -911,7 +911,7 @@ var floorplan_model = (function () {
     }
 
     // ----------------------------------------------------------------------------------------
-    // New and example plans
+    // New plans
     // ----------------------------------------------------------------------------------------
     function default_plan() {
         return {
@@ -983,117 +983,6 @@ var floorplan_model = (function () {
 
     function rect(x1,y1,x2,y2) { return [[x1,y1],[x2,y1],[x2,y2],[x1,y2]]; }
 
-    // The stone mid terrace from the main heatlossjs example, measured from the plan at
-    // https://trystanlea.org.uk/energyassessment. Rooms are internal dimensions, with
-    // 550mm stone walls, a thicker kitchen gable and the old back wall between the
-    // kitchen extension and the living room.
-    function example_plan() {
-        var plan = default_plan();
-        plan.project_name = "midterrace";
-        plan.degreedays = 1750;
-        plan.heating_MWT = 35.3;
-        plan.heatpump_flow_rate = 12;
-        plan.T = { external: -1.4, ground: 10.6, unheated: 18, neighbour: 18 };
-        plan.element_type = {
-            "Floor:Ground": { uvalue: 0.9 },
-            "Floor:InsulatedGround": { uvalue: 0.38 },
-            "Floor:First": { uvalue: 1.7 },
-            "Floor:Loft": { uvalue: 0.18 },
-            "Wall:External": { uvalue: 1.5 },
-            "Wall:Internal": { uvalue: 2 },
-            "Wall:Party": { uvalue: 1.5 },
-            "Glazing:Double": { uvalue: 2.8 },
-            "Wall:InternalOpenDoor": { uvalue: 35 }
-        };
-        plan.defaults = {
-            wall_external: "Wall:External",
-            wall_internal: "Wall:Internal",
-            wall_party: "Wall:Party",
-            window: "Glazing:Double",
-            door: "Glazing:Double",
-            floor_ground: "Floor:Ground",
-            floor_intermediate: "Floor:First",
-            floor_exposed: "Floor:First",
-            roof: "Floor:Loft"
-        };
-        plan.default_ach = 0.6;
-        plan.grid = 0.01;
-        plan.wall_gap = 0.6;
-        plan.wall_thickness = { external: 0.55, party: 0.5 };
-        plan.levels = [
-            { id: "L1", name: "Ground floor", height: 2.4 },
-            { id: "L2", name: "First floor", height: 2.42 }
-        ];
-        plan.next_id = 3;
-
-        function room(level, name, pts, extra) {
-            var r = new_room(plan, level, pts, name);
-            r.temperature = 19;
-            r.temp_auto = false;
-            for (var z in extra) r[z] = extra[z];
-            return r;
-        }
-        function opening(level, kind, x, y, axis, width, height) {
-            plan.openings.push({ id: "o"+(plan.next_id++), level: level, kind: kind, x: x, y: y, axis: axis,
-                width: width, height: height, type: null });
-        }
-        // Set wall properties on the edges of a room that lie on a given line
-        function walls_on(r, axis, c, props) {
-            edges(r.points).forEach(function(e) {
-                if (e.axis==axis && Math.abs(e.c-c)<EPS) r.edges[e.i] = clone(props);
-            });
-        }
-        // radiator against a wall, x,y on the inside face of the wall at its middle
-        function rad(name, heat50k, x, y, axis) {
-            var r = { id: "q"+(plan.next_id++), name: name, heat50k: heat50k, length: radiator_length(name) };
-            if (axis) r.place = { x: x, y: y, axis: axis };
-            return r;
-        }
-
-        var party = { boundary: "neighbour", ext_type: "Wall:Party" };
-
-        var living = room("L1", "Living room", [[0.33,4.37],[3.69,4.37],[3.69,12.03],[1.16,12.03],[1.16,11.18],[0.33,11.18]], {
-            temperature: 20, floor: { type: "Floor:InsulatedGround" },
-            radiators: [
-                rad("Double Panel Convector 1200x600",2146, 2.04,12.03,'h'),
-                rad("Double Panel Convector 1200x600",2146, 1.41,4.37,'h'),
-                rad("Double Panel Convector 1200x600",2146, 0.33,8.4,'v')
-            ]
-        });
-        var hall = room("L1", "Hall", rect(3.80,4.37,4.80,12.03), { height: 2.45, radiators: [rad("Double Panel Convector 1200x600",2146, 4.80,10.6,'v')] });
-        var kitchen = room("L1", "Kitchen", rect(2.40,0.80,4.80,3.82), { height: 2.45 });
-
-        var bed1 = room("L2", "Bed 1", rect(0.33,4.37,3.27,7.87), { radiators: [rad("Double Panel Convector 1200x500",1834, 1.38,4.37,'h')] });
-        var bed2 = room("L2", "Bed 2", rect(0.33,7.99,2.93,11.16), { radiators: [rad("Double Panel Convector 1200x500",1834, 2.01,11.16,'h')] });
-        var landing = room("L2", "Landing", [[3.37,4.37],[4.80,4.37],[4.80,8.79],[3.01,8.79],[3.01,7.99],[3.37,7.99]]);
-        var study = room("L2", "Study", rect(3.01,8.92,4.80,11.16), { radiators: [rad("Double Panel Convector 1000x400",1273, 4.25,11.16,'h')] });
-        var bathroom = room("L2", "Bathroom", rect(2.40,0.53,4.80,3.82), { radiators: [rad("Double Panel Convector 800x600",1430, 2.40,2.6,'v')] });
-
-        // Party walls with the houses either side
-        [living, bed1, bed2].forEach(function(r){ walls_on(r, 'v', 0.33, party); });
-        [hall, kitchen, landing, study, bathroom].forEach(function(r){ walls_on(r, 'v', 4.80, party); });
-        // Thicker stone gable at the end of the kitchen and the thinner front wall of the bay and porch
-        walls_on(kitchen, 'h', 0.80, { thickness: 0.80 });
-        walls_on(living, 'v', 1.16, { thickness: 0.29 });
-        walls_on(living, 'h', 12.03, { thickness: 0.29 });
-        walls_on(hall, 'h', 12.03, { thickness: 0.29 });
-        // Wide openings through the old back wall, modelled as in the table example
-        walls_on(living, 'h', 4.37, { int_type: "Wall:InternalOpenDoor" });
-        walls_on(landing, 'h', 4.37, { int_type: "Wall:InternalOpenDoor" });
-
-        opening("L1","window", 2.04,12.03,'h', 1.76,1.63);  // W1 bay
-        opening("L1","window", 1.41,4.37,'h',  1.06,1.5);   // W2
-        opening("L1","window", 2.40,1.84,'v',  0.91,1.3);   // W3
-        opening("L1","door",   2.40,3.37,'v',  0.89,1.9);   // D1
-        opening("L1","door",   4.30,12.03,'h', 0.8,1.9);    // D2
-        opening("L2","window", 4.40,11.16,'h', 0.79,1.4);   // W4
-        opening("L2","window", 2.01,11.16,'h', 0.9,1.35);   // W5
-        opening("L2","window", 1.38,4.37,'h',  0.9,1.3);    // W6
-        opening("L2","window", 2.82,0.53,'h',  0.84,0.89);  // W7
-
-        return plan;
-    }
-
     // Typical U-values to help get started, check against the MCS U-value guidance
     var library = [
         { name: "Wall:SolidBrick225", uvalue: 2.1, label: "Solid brick wall 225mm" },
@@ -1147,7 +1036,6 @@ var floorplan_model = (function () {
         guess_temperature: guess_temperature,
         analyse: analyse,
         default_plan: default_plan,
-        example_plan: example_plan,
         new_room: new_room,
         rect: rect,
         library: library
