@@ -11,6 +11,7 @@ import (
 //
 //go:embed www/index.html www/floorplan.html www/table.html
 //go:embed www/floorplan/*.js www/floorplan/*.css
+//go:embed www/cooling/*.js www/cooling/*.css
 //go:embed www/heatlossjs/*.js www/heatlossjs/*.css www/heatlossjs/*.html www/heatlossjs/*.png
 //go:embed www/lib/jquery-3.7.1.min.js www/lib/vue-3.5.47.global.prod.js www/lib/icon.svg
 //go:embed www/examples/config_new.js www/examples/heatlossjs_midterrace_24Jul1826.json

@@ -55,6 +55,9 @@ function dist_to_segment(px, py, x1, y1, x2, y2) {
     return Math.sqrt((px-cx)*(px-cx)+(py-cy)*(py-cy));
 }
 
+// The cooling tab is a module of its own: without its script tag in the page, it is not offered
+var cooling = typeof cooling_panel!=="undefined" ? cooling_panel : null;
+
 // Scissors cursor for the split tool, white outline so it shows on any fill
 var SPLIT_CURSOR = 'url("data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round">' +
@@ -92,6 +95,8 @@ var app = Vue.createApp({
         hidden_walls: [],   // outside walls that are closed in, see wall_check.js
         file: live_id ? { name: "", state: "saving", message: "" } : null,
         tab: 'details',
+        has_cooling: !!cooling,
+        cooling_paint: null,    // what the cooling tab shows on the plan
         show_sizer: false,
         show_ufh: false,
         ufh_room: null,     // id of the room with its section shown in the underfloor heating design
@@ -794,18 +799,26 @@ var app = Vue.createApp({
             return "rgb("+M.heat_colour(wm2/this.max_wm2).join(",")+")";
         },
         room_fill: function(r) {
+            var paint = this.painted(r);
+            if (paint) return this.heat_colour(Math.max(0, Math.min(1, paint.value))*this.max_wm2);
             if (!r.heated) return "url(#fp-hatch)";
             var rc = this.room_calc(r);
             if (this.show_heat && rc && rc.area>0) return this.heat_colour(rc.heat/rc.area);
             return "var(--room)";
+        },
+        painted: function(r) {
+            return this.tab=='cooling' && this.cooling_paint ? this.cooling_paint.rooms[r.id] || null : null;
         },
         room_label: function(r) {
             var c = M.centroid(r.points);
             var w = M.bbox(r.points);
             var width_px = (w.x2-w.x1)*this.view.scale, height_px = (w.y2-w.y1)*this.view.scale;
             var lines = [{text: r.name, cls: 'name'}];
-            var rc = this.room_calc(r);
-            if (!r.heated) {
+            var rc = this.room_calc(r), paint = this.painted(r);
+            if (paint) {
+                lines.push({text: paint.text, cls: 'watts'});
+                if (paint.sub && height_px>70) lines.push({text: paint.sub, cls: 'sub'});
+            } else if (!r.heated) {
                 lines.push({text: "unheated", cls: 'sub'});
             } else if (rc) {
                 lines.push({text: this.fmt(rc.heat)+" W", cls: 'watts'});
@@ -1687,7 +1700,7 @@ var app = Vue.createApp({
         select: function(s) {
             this.sel = s;
             this.multi = [];
-            this.tab = 'details';
+            if (this.tab!='cooling') this.tab = 'details';
             this.type_edit = null;
             if (s && s.kind=='opening') {
                 var op = this.selected_opening;
@@ -1708,6 +1721,7 @@ var app = Vue.createApp({
             while (this.plan.rooms.some(function(r){ return r.name==name; })) name = "Room "+(++n);
             var r = M.new_room(this.plan, this.level.id, points, name);
             this.select({ kind:'room', id:r.id });
+            this.tab = 'details';   // to name it
             this.commit();
             var self = this;
             this.$nextTick(function() {
@@ -1816,6 +1830,7 @@ var app = Vue.createApp({
             r.edges = M.clone(room.edges);
             this.level_id = level.id;
             this.select({ kind:'room', id:r.id });
+            this.tab = 'details';   // to name it
             this.commit();
             var self = this;
             this.$nextTick(function() {
@@ -2044,6 +2059,10 @@ var app = Vue.createApp({
             r.extra.push({ type: this.plan.defaults.window, area: 1.0, boundary: "external" });
             this.commit();
         },
+        remove_extra: function(room, i) {
+            if (cooling) cooling.extra_removed(this.plan, room, i);
+            this.remove_item(room.extra, i);
+        },
         remove_item: function(list, i) {
             list.splice(i,1);
             this.commit();
@@ -2089,6 +2108,15 @@ var app = Vue.createApp({
             this.level_id = r.level;
             this.select({ kind:'room', id:r.id });
         },
+        goto_opening: function(id) {
+            var op = this.plan.openings.filter(function(op) { return op.id==id; })[0];
+            if (!op) return;
+            this.level_id = op.level;
+            this.select({ kind:'opening', id:op.id });
+        },
+        cooling_pick: function(s) {
+            if (s.kind=='opening') this.goto_opening(s.id); else this.goto_room(this.room_by_id(s.id));
+        },
         goto_radiator: function(room, rad) {
             this.level_id = room.level;
             this.select({ kind:'radiator', room:room.id, id:rad.id });
@@ -2122,6 +2150,7 @@ var app = Vue.createApp({
                 r.extra.forEach(function(x){ x.type = swap(x.type); });
             });
             plan.openings.forEach(function(o){ if (o.type) o.type = swap(o.type); });
+            if (cooling) cooling.type_renamed(plan, old_name, new_name);
             this.commit();
         },
         toggle_type_edit: function(name) {
@@ -2196,6 +2225,7 @@ var app = Vue.createApp({
             return cfg;
         },
         load_plan: function(plan) {
+            if (cooling) cooling.reset();
             this.plan = plan_file.normalize(plan);
             this.level_id = this.plan.levels[0].id;
             this.sel = null;
@@ -2261,6 +2291,8 @@ var app = Vue.createApp({
         }
     }
 });
+
+if (cooling) cooling.register(app);
 
 // What the individual room heat losses ask of the flow temperature, over the zone heat losses
 // flow: from auto_sizer.required_flow(), design: design flow temperature

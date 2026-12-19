@@ -2,9 +2,9 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stages 1 and 2 are done: the model, and reading it from a floor plan with real weather, rooflights included. No page uses them yet. Next: stage 3.
+**Status, 19 December 2026:** stages 1 to 3 are done: the model, reading it from a floor plan with real weather, and a Cooling tab in the floor plan builder. Next: stage 4.
 
-To try it: `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
+To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
 
 ## Rules
 
@@ -23,14 +23,14 @@ To try it: `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022
 | `www/cooling/cooling_weather.js` | Fetches, reads and checks weather | Nothing |
 | `www/cooling/cooling_checks.js` | TM59 scenarios and tests, Document O areas | The model's output |
 | `www/cooling/cooling_worker.js` | Runs the model away from the page | `cooling_model` |
-| `www/cooling/cooling_panel.js`, `.css` | The interface | All of the above |
+| `www/cooling/cooling_panel.js`, `.css` | The Cooling tab | All of the above |
 | `tools/ashrae140/` | Standard test cases. Downloads its weather and reference figures, which have their own licence and are not committed | `cooling_model` |
 
 **Style:** plain scripts with one global each and `module.exports` at the end, as in `floorplan_model.js`. The desktop version runs the shared files in goja, so check that any newer syntax works there.
 
 **One hook.** `floorplan.html` loads `cooling_panel.js`, which registers itself. `floorplan.js` offers the mode only if it is there. The panel loads the other files when first opened.
 
-**Desktop:** add `www/cooling/*` to `embed.go`. A command such as `heatlossjs cooling house.json` can come later. goja takes about 2 minutes for a year of 9 rooms, against 1.2 s in Node, so it would need to run one summer or a faster engine.
+**Desktop:** `www/cooling/*` is in `embed.go`, and the tab works there as on the web. A command such as `heatlossjs cooling house.json` can come later. goja takes about 2 minutes for a year of 9 rooms, against 1.2 s in Node, so it would need to run one summer or a faster engine.
 
 ## The model's interface
 
@@ -147,7 +147,7 @@ The example is a drawing of the test house, so it was set beside the prototype o
 | **Defaults only** | 1.7 °C | Bedrooms up to 44% too low | 8% |
 
 - **The living room** is behind a glass-roofed veranda. It was entered as letting 80% of light through, without its rafters, beam and posts. It was left so, and not adjusted to fit.
-- **Defaults are not good enough to size cooling on**, and for bedrooms they err the wrong way. Stage 3 must ask for build-up and horizon before it shows loads.
+- **Defaults are not good enough to size cooling on**, and for bedrooms they err the wrong way. The tab asks for build-up and horizon before it shows loads.
 - **Three faults were found by comparing the inputs** and fixed: extra areas had no storage, all insulation was taken as mineral wool, and sliding doors had the frame of one leaf. Before that, peaks were up to 2.6 °C too high. The insulation type (cellulose) was entered after seeing this, so it is not an independent test.
 - **Yearly heating is 11–25% above the prototype**, as the plan's room temperatures are higher than its 20 °C. With 20 °C in both, the gap closed to about 1% in the one year tried (2022).
 - **Heat loss** to outside and ground is the same as the plan's own U-values give, in five real plans.
@@ -159,6 +159,23 @@ A cooling mode in the floor plan: choose a window to set its glass, opening, sha
 
 - **Done when:** measures can differ between two windows of one room, and compare side by side.
 - **And:** with `www/cooling/` removed, the page loads without errors and heating results are unchanged.
+
+**Done, 19 December 2026.** Checked in Chrome at desktop and phone size, by script:
+
+- Two windows of one room were given different shades, and the results set beside those from before.
+- The tab's room peaks are the same as the report tool's.
+- Without the folder and its script tag, the page loads with no errors and the example's heat loss is the same.
+
+How it works:
+
+- **What is selected on the plan is set at the top of the tab.** Settings of the house are below, and windows with none of their own follow them. Glass, opening and shades can be copied to all windows; overhangs and surroundings cannot.
+- **Loads are hidden until every build-up and the surroundings are set**, for the reason found in stage 2. Temperatures are shown before that.
+- **Each change runs the year again in a worker**, up to four times: with and without cooling, and the same with no shades and all windows shut, to compare with. Results can also be kept, to compare with later changes.
+- **The plan is coloured by each room's hottest hour** while the tab is open. The tab hands the page a value and a text for each room, so the page knows nothing of cooling.
+- **Weather is asked for only when the button is pressed.** The last year fetched is kept in the browser. Files opened by the user are not kept.
+- **Hooks in `floorplan.js`:** where `cooling` is used. Besides the tab, they keep settings with a construction that is renamed, and with rooflights when one before them in the list is removed.
+
+Not in the tab yet: fin heights, rooflights that open, roofs of two slopes, stairs, ground temperature, gains of one's own, ventilation in summer, warmer climates, and choosing more than one year at a time. Those that `cooling_plan.js` reads can be set in the file.
 
 ### 4. Active cooling design
 

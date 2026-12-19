@@ -1,0 +1,732 @@
+// =========================================
+// Cooling tab of the floor plan builder
+// =========================================
+// The page loads only this file. It loads the rest of the folder when the tab is first opened. Without its script
+// tag the page has no cooling tab, and all else works as before: see "cooling" in floorplan.js.
+//
+//   cooling_panel.register(app)          adds <cooling-panel :plan :selected @change @pick @paint>
+//   cooling_panel.reset()                forget results, for when another plan is opened
+//   cooling_panel.type_renamed(plan, from, to), cooling_panel.extra_removed(plan, room, i)
+//                                        keep the settings in plan.cooling with what they belong to
+//
+// paint: { from, to, rooms: { room id: { value, text } } }, to show on the plan. value: 0 to 1 for its colour
+// Requires: vue 3, floorplan_model.js. Settings are described in cooling_plan.js
+var cooling_panel = (function() {
+
+    var SRC = document.currentScript.getAttribute("src"), FOLDER = SRC.replace(/[^\/]*$/, ""), VERSION = (SRC.match(/\?.*$/) || [""])[0];
+    var WEATHER_KEY = "heatlossjs_cooling_weather";
+    var COLD = 22, HOT = 34;            // ends of the colours on the plan, C
+    var COLOURS = { outdoors: "#8a8a8a", passive: "#f47230", active: "#257de0" };
+    var HORIZON = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    var BUILDS = [["wall", "Outside walls", { light: "Light: timber frame", medium: "Medium: cavity, block inside", heavy: "Heavy: solid masonry, insulated outside" }],
+                  ["roof", "Roof or top ceiling", { light: "Light: plasterboard", medium: "Medium: boarded with timber", heavy: "Heavy: concrete" }],
+                  ["floor", "Floors on the ground", { light: "Light: timber boards", medium: "Medium: screed on insulation", heavy: "Heavy: concrete slab on insulation" }],
+                  ["inside", "Inside walls", { light: "Light: plasterboard", medium: "Medium: blockwork", heavy: "Heavy: thick masonry" }],
+                  ["upper", "Upper floors", { light: "Light: timber", medium: "Medium: timber with screed", heavy: "Heavy: concrete" }]];
+    var USES = ["bedroom", "living", "kitchen", "study", "bathroom", "circulation", "utility", "other"], LIVED_IN = ["bedroom", "living", "kitchen", "study"];
+    var WAYS = [["shut", "Kept shut"], ["warm", "100 mm when warm"], ["fine", "Wide on fine days"], ["night", "200 mm at night when warm"], ["fine+night", "On fine days and at night"]];
+    var SHADES = [["outside", "Outside blind or shutter"], ["inside", "Inside blind or curtain"], ["canopy", "Awning or sail"]];
+    var TIMES = [["always", "Always", undefined], ["summer", "May to September", { months: [5, 9] }], ["warm", "Days over 20 °C", { reaches: 20 }], ["heatwave", "In heatwaves", { months: [5, 9], reaches: 22, running: 2 }]];
+
+    function clone(x) { return x===undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+    function same(a, b) { return JSON.stringify(a)===JSON.stringify(b); }
+
+    // Put a setting in plan.cooling, or take it out if value is undefined, with anything that leaves empty
+    function put(plan, path, value) {
+        if (value==="" || value===null || typeof value==="number" && !isFinite(value)) value = undefined;
+        var at = plan, trail = [], keys = ["cooling"].concat(path), last = keys.pop();
+        for (var i=0; i<keys.length; i++) {
+            if (at[keys[i]]===undefined) { if (value===undefined) return; at[keys[i]] = {}; }
+            trail.push([at, keys[i]]);
+            at = at[keys[i]];
+        }
+        if (value!==undefined) { at[last] = value; return; }
+        delete at[last];
+        while (trail.length) { var t = trail.pop(); if (Object.keys(t[0][t[1]]).length) break; delete t[0][t[1]]; }
+    }
+    function get(plan, path) { return ["cooling"].concat(path).reduce(function(at, k) { return at===undefined || at===null ? undefined : at[k]; }, plan); }
+
+    // ---------------------------------------------------------------------
+    // What is kept while other tabs are shown
+    // ---------------------------------------------------------------------
+    var store = Vue.reactive({
+        loaded: false, problem: null,
+        weather: null,                  // { key, label, source, summary, data }
+        fetching: false, weather_error: null,
+        key: null, running: false, error: null,
+        results: {},                    // by name: "passive", "active", and "bare", "bare active" for no measures
+        kept: null, compare: "bare",
+        open: { place: true, build: true, rooms: false, windows: false, assumed: false },
+        light: null                     // the rooflight shown
+    });
+    var loading = null, worker = null, request = 0;
+
+    function script(name) {
+        return new Promise(function(done, fail) {
+            var s = document.createElement("script");
+            s.src = FOLDER+name+VERSION;
+            s.onload = done;
+            s.onerror = function() { fail(new Error("Could not load "+name)); };
+            document.head.appendChild(s);
+        });
+    }
+    function load() {
+        if (loading) return loading;
+        var css = document.createElement("link");
+        css.rel = "stylesheet"; css.href = FOLDER+"cooling_panel.css"+VERSION;
+        document.head.appendChild(css);
+        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js"].map(script)).then(function() { store.loaded = true; })
+            .catch(function(e) { store.problem = e.message; loading = null; });
+        return loading;
+    }
+
+    function set_weather(data, key, label) {
+        var problems = cooling_weather.check(data);
+        if (problems.length) throw new Error("This weather cannot be used: "+problems.join(", "));
+        store.weather = { key: key, label: label, source: data.source, summary: cooling_weather.summary(data), data: Vue.markRaw(data) };
+        store.weather_error = null;
+    }
+    function place_key(site) { return site && typeof site.lat==="number" && typeof site.lon==="number" ? site.lat.toFixed(2)+","+site.lon.toFixed(2)+","+(site.year || 2022) : null; }
+
+    function stop() { request++; if (worker) worker.terminate(); worker = null; store.running = false; }
+    function reset() { stop(); store.results = {}; store.kept = null; store.key = null; store.error = null; store.light = null; }
+
+    // Run the jobs one after another. A change meanwhile drops what is left of them
+    function run(jobs) {
+        stop();
+        var n = request, left = jobs.length, fresh = {};
+        store.running = true;
+        store.error = null;
+        function done(m) {
+            if (m.n!==request) return;
+            if (m.error) { stop(); store.error = m.error; store.results = {}; return; }
+            fresh[m.name] = Vue.markRaw(m.result);
+            store.results = Object.assign({}, fresh);
+            if (!--left) store.running = false;
+        }
+        function here() {               // where the page may not start a worker, such as when it is opened as a file
+            var job = jobs.shift();
+            if (!job || n!==request) return;
+            var m = { n: n, name: job.name };
+            try { m.result = cooling_model.run(job.input); } catch (e) { m.error = e.message; }
+            done(m);
+            setTimeout(here, 20);
+        }
+        if (window.location.protocol==="file:" || !window.Worker) { setTimeout(here, 50); return; }
+        worker = new Worker(FOLDER+"cooling_worker.js"+VERSION);
+        worker.onmessage = function(e) { done(e.data); };
+        worker.onerror = function(e) { done({ n: n, error: e.message || "The calculation could not be started" }); };
+        worker.postMessage({ n: n, jobs: jobs });
+    }
+
+    function when(ms, short) {
+        return new Date(ms).toLocaleString("en-GB", Object.assign({ day: "numeric", month: "short", hour: "2-digit", timeZone: "Europe/London" }, short ? { weekday: "short" } : { minute: "2-digit" }));
+    }
+    function over(list, t) { return list.reduce(function(n, x) { return n+(x>t ? 1 : 0); }, 0); }
+    function compass(b) { return HORIZON[Math.round(b/45)%8]; }
+
+    // ---------------------------------------------------------------------
+    // Shades of a window, or of every window that has none of its own
+    // ---------------------------------------------------------------------
+    var shades = {
+        props: { list: Array },         // measures, as in cooling_model.js
+        emits: ["change"],
+        data: function() { return { SHADES: SHADES, TIMES: TIMES }; },
+        template: `<div>
+          <div v-for="(m,i) in list" :key="i" class="cp-measure">
+            <button class="fp-x" @click="drop(i)" title="Remove" aria-label="Remove this shade">×</button>
+            <div class="fp-grid2">
+              <div class="fp-field"><label>Shade</label>
+                <select :value="kind(m)" @change="set(i, made($event.target.value, m.when))"><option v-for="s in SHADES" :key="s[0]" :value="s[0]">{{ s[1] }}</option></select></div>
+              <div class="fp-field" v-if="m.kind=='shade'"><label>Sun's heat let through</label>
+                <div class="fp-unit"><input type="number" min="0" max="100" step="5" :value="Math.round(m.share*100)" @change="edit(i, 'share', Math.min(1, Math.max(0, $event.target.value/100)))"><span>%</span></div></div>
+              <div class="fp-field" v-else><label>Reaches out</label>
+                <div class="fp-unit"><input type="number" min="0.1" step="0.1" :value="canopy(m).depth" @change="edit_canopy(i, 'depth', $event.target.value)"><span>m</span></div></div>
+            </div>
+            <div class="fp-grid3" v-if="m.kind=='canopy'">
+              <div class="fp-field"><label>Above glass</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="canopy(m).above" @change="edit_canopy(i, 'above', $event.target.value)"><span>m</span></div></div>
+              <div class="fp-field"><label>Past each side</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="canopy(m).left" @change="edit_canopy(i, 'sides', $event.target.value)"><span>m</span></div></div>
+              <div class="fp-field"><label>Light through</label><div class="fp-unit"><input type="number" min="1" max="100" step="5" :value="Math.round((canopy(m).lets===undefined ? 0.15 : canopy(m).lets)*100)" @change="edit_canopy(i, 'lets', $event.target.value/100)"><span>%</span></div></div>
+            </div>
+            <div class="fp-grid2">
+              <div class="fp-field"><label>In use</label>
+                <select :value="time(m)" @change="set_time(i, $event.target.value)"><option v-for="t in TIMES" :key="t[0]" :value="t[0]">{{ t[1] }}</option><option v-if="time(m)=='own'" value="own">As set in the file</option></select></div>
+              <div class="fp-field"><label>Hours</label>
+                <select :value="m.when && m.when.hours ? 'day' : 'all'" @change="set_hours(i, $event.target.value)"><option value="all">Day and night</option><option value="day">{{ m.when && m.when.hours ? m.when.hours[0]+':00 to '+m.when.hours[1]+':00' : 'By day, 7:00 to 22:00' }}</option></select></div>
+            </div>
+          </div>
+          <p class="fp-muted" v-if="list.some(function(m) { return time(m)=='heatwave'; })">Heatwaves: from the second day running that reaches 22 °C outdoors.</p>
+          <button class="fp-link" @click="add">+ Add a shade</button>
+        </div>`,
+        methods: {
+            kind: function(m) { return m.kind==="canopy" ? "canopy" : m.share>0.45 ? "inside" : "outside"; },
+            canopy: function(m) { return m.shading && m.shading.canopy || {}; },
+            made: function(kind, use) {
+                var m = kind==="canopy" ? { kind: "canopy", shading: { canopy: { depth: 1.5, above: 0.3, left: 0.5, right: 0.5 } } } : { kind: "shade", share: kind==="inside" ? 0.7 : 0.2 };
+                if (use) m.when = clone(use);
+                return m;
+            },
+            send: function(list) { this.$emit("change", list); },
+            set: function(i, m) { var l = clone(this.list); l[i] = m; this.send(l); },
+            edit: function(i, key, v) { var m = clone(this.list[i]); m[key] = v; this.set(i, m); },
+            edit_canopy: function(i, key, v) {
+                var m = clone(this.list[i]), c = m.shading.canopy;
+                if (!(1*v>0) && (key==="depth" || key==="lets")) { this.$forceUpdate(); return; }
+                if (key==="sides") c.left = c.right = Math.max(0, 1*v); else c[key] = Math.max(0, 1*v);
+                this.set(i, m);
+            },
+            time: function(m) {
+                var w = clone(m.when || {}); delete w.hours;
+                var t = TIMES.filter(function(t) { return same(t[2] || {}, w); })[0];
+                return t ? t[0] : "own";
+            },
+            set_when: function(i, w) { var m = clone(this.list[i]); if (Object.keys(w).length) m.when = w; else delete m.when; this.set(i, m); },
+            set_time: function(i, name) {
+                if (name==="own") return;
+                var now = this.list[i].when, w = clone(TIMES.filter(function(t) { return t[0]===name; })[0][2] || {});
+                if (now && now.hours) w.hours = clone(now.hours);
+                this.set_when(i, w);
+            },
+            set_hours: function(i, v) { var w = clone(this.list[i].when || {}); if (v==="day") w.hours = [7, 22]; else delete w.hours; this.set_when(i, w); },
+            add: function() { this.send(clone(this.list).concat(this.made("outside", { months: [5, 9], reaches: 20 }))); },
+            drop: function(i) { var l = clone(this.list); l.splice(i, 1); this.send(l); }
+        }
+    };
+
+    // ---------------------------------------------------------------------
+    // One window, glazed door or rooflight
+    // ---------------------------------------------------------------------
+    var window_card = {
+        components: { "cooling-shades": shades },
+        props: { plan: Object, win: Object, rooflight: Boolean },       // win: as read into the model's input
+        emits: ["change", "copy"],
+        data: function() { return { WAYS: WAYS }; },
+        computed: {
+            s: function() { return get(this.plan, ["windows", this.win.id]) || {}; },
+            house: function() { return get(this.plan, ["house"]) || {}; },
+            shape: function() { return this.s.shading || {}; },
+            own_shades: function() { return this.s.measures!==undefined; },
+            opening: function() { var o = this.s.opening; return o===undefined ? "" : o==="fixed" ? "fixed" : o.kind; },
+            way: function() { var o = this.s.open; return o===undefined ? "" : o.every(function(x) { return typeof x==="string"; }) ? o.join("+") : "own"; },
+            house_way: function() { var o = this.house.open || ["warm"]; return (WAYS.filter(function(w) { return w[0]===o.join("+"); })[0] || [0, "as set"])[1]; },
+            assumed_opening: function() { var o = this.win.opening; return !o ? "does not open" : o.kind==="slide" ? "half of a slider" : "hinged, "+o.width.toFixed(1)+" m wide"; }
+        },
+        template: `<div>
+          <div class="fp-grid3">
+            <div class="fp-field"><label>Panes</label>
+              <select :value="s.panes || ''" @change="put('panes', $event.target.value ? 1*$event.target.value : undefined)"><option value="">Assumed</option><option value="1">Single</option><option value="2">Double</option><option value="3">Triple</option></select></div>
+            <div class="fp-field" title="Share of the sun's heat the glass lets through, from its data sheet"><label>g-value</label>
+              <input type="number" min="0.05" max="0.95" step="0.05" :value="s.g" :placeholder="win.g" @change="num('g', $event.target.value, 0.05, 0.95)"></div>
+            <div class="fp-field" title="Without the frame"><label>Glass</label>
+              <div class="fp-unit"><input type="number" min="0" step="0.1" :value="s.glass" :placeholder="win.glass.toFixed(2)" @change="num('glass', $event.target.value, 0, win.area)"><span>m²</span></div></div>
+          </div>
+
+          <template v-if="rooflight">
+            <div class="fp-grid3">
+              <div class="fp-field"><label>Slope</label><div class="fp-unit"><input type="number" min="0" max="90" step="5" :value="s.tilt" :placeholder="win.tilt" @change="slope($event.target.value)"><span>°</span></div></div>
+              <div class="fp-field" v-if="win.tilt>0"><label>Faces</label><div class="fp-unit"><input type="number" min="0" max="360" step="5" :value="s.azimuth" :placeholder="win.azimuth" @change="num('azimuth', $event.target.value, 0, 360)"><span>° from N</span></div></div>
+            </div>
+            <p class="fp-muted">Taken as never opened.</p>
+          </template>
+          <div class="fp-grid2" v-else>
+            <div class="fp-field"><label>Opens</label>
+              <select :value="opening" @change="set_opening($event.target.value)">
+                <option value="">Assumed: {{ opening ? 'from its size' : assumed_opening }}</option><option value="fixed">Does not open</option><option value="hinged">Hinged</option><option value="slide">Slides</option></select></div>
+            <div class="fp-field" v-if="win.opening"><label>When</label>
+              <select :value="way" @change="put('open', $event.target.value ? ($event.target.value=='shut' ? ['shut'] : $event.target.value.split('+')) : undefined)">
+                <option value="">House: {{ house_way }}</option><option v-for="w in WAYS" :key="w[0]" :value="w[0]">{{ w[1] }}</option><option v-if="way && !WAYS.some(function(w) { return w[0]==way; })" :value="way">As set in the file</option></select></div>
+          </div>
+          <p class="fp-muted" v-if="win.opening && win.opening.kind=='slide'">Sliding doors are opened only with a setting for fine days.</p>
+          <div class="fp-grid3" v-if="opening=='hinged' || opening=='slide'">
+            <div class="fp-field" v-for="f in [['width','Opening width'],['height','Opening height'],['z','Middle, above floor']]" :key="f[0]"><label>{{ f[1] }}</label>
+              <div class="fp-unit"><input type="number" min="0.05" step="0.05" :value="s.opening[f[0]]" @change="put_opening(f[0], $event.target.value)"><span>m</span></div></div>
+          </div>
+
+          <div class="cp-sub">Shades</div>
+          <template v-if="own_shades || rooflight">
+            <cooling-shades :list="s.measures || []" @change="put('measures', $event)"></cooling-shades>
+            <button v-if="!rooflight" class="fp-link" @click="put('measures', undefined)">Use the house's instead</button>
+          </template>
+          <p v-else class="fp-muted">{{ (house.measures || []).length ? "As set for the whole house." : "None." }} <button class="fp-link" @click="put('measures', own_start())">Set for this window</button></p>
+
+          <details class="cp-fixed">
+            <summary>Overhangs, fins and surroundings</summary>
+            <p v-if="shape.sun" class="fp-muted">Figures from a 3D model are used.</p>
+            <template v-else>
+              <div class="fp-grid3">
+                <div class="fp-field"><label>Overhang depth</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="(shape.overhang || {}).depth" placeholder="none" @change="put_shape('overhang', 'depth', $event.target.value)"><span>m</span></div></div>
+                <template v-if="shape.overhang">
+                  <div class="fp-field"><label>Above window</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="shape.overhang.above || 0" @change="put_shape('overhang', 'above', $event.target.value)"><span>m</span></div></div>
+                  <div class="fp-field"><label>Past each side</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="shape.overhang.left || 0" @change="put_shape('overhang', 'sides', $event.target.value)"><span>m</span></div></div>
+                </template>
+              </div>
+              <div class="fp-grid2" v-for="f in [['left_fin','left'],['right_fin','right']]" :key="f[0]">
+                <div class="fp-field" title="A wall or fin that stands out beside the window. Left and right are as seen looking out"><label>Wall on the {{ f[1] }}, looking out</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="(shape[f[0]] || {}).depth" placeholder="none" @change="put_shape(f[0], 'depth', $event.target.value)"><span>m out</span></div></div>
+                <div class="fp-field" v-if="shape[f[0]]"><label>Distance from window</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="shape[f[0]].gap || 0" @change="put_shape(f[0], 'gap', $event.target.value)"><span>m</span></div></div>
+              </div>
+              <div class="fp-grid2">
+                <div class="fp-field" v-if="!rooflight"><label>Glass set back</label><div class="fp-unit"><input type="number" min="0" step="0.01" :value="shape.reveal" :placeholder="win.shading.reveal.toFixed(2)" @change="num(['shading','reveal'], $event.target.value, 0, 2)"><span>m</span></div></div>
+                <div class="fp-field" title="How high houses, trees and hills reach from this window, if it differs from the rest of the house"><label>Surroundings reach up</label><div class="fp-unit"><input type="number" min="0" max="80" step="1" :value="Array.isArray(shape.horizon) ? undefined : shape.horizon" placeholder="as the house" @change="num(['shading','horizon'], $event.target.value, 0, 80)"><span>°</span></div></div>
+              </div>
+            </template>
+          </details>
+          <div class="fp-buttons">
+            <button @click="$emit('copy', win.id)" title="Glass, opening and shades. Not overhangs or surroundings">Copy to all windows</button>
+            <button v-if="Object.keys(s).length" @click="clear">Clear</button>
+          </div>
+        </div>`,
+        methods: {
+            put: function(key, v) { put(this.plan, ["windows", this.win.id].concat(key), v); this.$emit("change"); },
+            num: function(key, v, low, high) { this.put(key, v==="" ? undefined : Math.min(high, Math.max(low, 1*v))); this.$forceUpdate(); },
+            slope: function(v) {
+                if (1*v>0 && this.s.azimuth===undefined && !(get(this.plan, ["rooms", this.win.room, "roof"]) || {}).azimuth) put(this.plan, ["windows", this.win.id, "azimuth"], 180);
+                this.num("tilt", v, 0, 89);
+            },
+            set_opening: function(kind) {
+                var W = this.win.width, H = this.win.height;
+                this.put("opening", kind==="hinged" ? { kind: kind, width: Math.max(0.1, +(W-0.1).toFixed(2)), height: Math.max(0.1, +(H-0.1).toFixed(2)), z: 1.6 } :
+                                    kind==="slide" ? { kind: kind, width: +(W/2).toFixed(2), height: H, z: +(H/2).toFixed(2) } : kind || undefined);
+            },
+            put_opening: function(key, v) { if (1*v>0) this.put(["opening", key], 1*v); else this.$forceUpdate(); },
+            put_shape: function(part, key, v) {
+                if (key==="depth" && !(1*v>0)) { this.put(["shading", part], undefined); return; }
+                var q = Object.assign({}, this.shape[part]);
+                if (key==="sides") q.left = q.right = Math.max(0, 1*v); else q[key] = Math.max(0, 1*v);
+                this.put(["shading", part], q);
+            },
+            own_start: function() { var h = clone(this.house.measures || []); return h.length ? h : [{ kind: "shade", share: 0.2, when: { months: [5, 9], reaches: 20 } }]; },
+            clear: function() { put(this.plan, ["windows", this.win.id], undefined); this.$emit("change"); }
+        }
+    };
+
+    // ---------------------------------------------------------------------
+    // A room over the five days round its warmest
+    // ---------------------------------------------------------------------
+    var chart = {
+        props: { series: Array, t0: Number, at: Number },       // series: [{ name, colour, list }], at: hour to centre on
+        data: function() { return { W: 400, H: 190, L: 26, B: 22, hover: null }; },
+        computed: {
+            from: function() { var n = this.series[0].list.length; return Math.max(0, Math.min(n-120, Math.floor(this.at/24)*24-48)); },
+            range: function() {
+                var low = 99, high = -99, from = this.from;
+                this.series.forEach(function(s) { for (var i=from; i<from+120; i++) { low = Math.min(low, s.list[i]); high = Math.max(high, s.list[i]); } });
+                return [Math.floor(low/5)*5, Math.ceil(high/5)*5];
+            },
+            ticks: function() { for (var t=this.range[0], out=[]; t<=this.range[1]; t+=5) out.push(t); return out; },
+            days: function() { var self = this; return [0, 1, 2, 3, 4].map(function(d) { return new Date(self.t0+(self.from+d*24+12)*3600e3).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }); }); },
+            shown: function() { return this.hover===null ? null : this.from+this.hover; },
+            label: function() { return this.shown===null ? "" : when(this.t0+this.shown*3600e3, true); }
+        },
+        template: `<div>
+          <div class="cp-key"><span v-for="s in series" :key="s.name"><i :style="{background: s.colour}"></i>{{ s.name }} <b v-if="shown!==null">{{ s.list[shown].toFixed(1) }}</b></span><span v-if="shown!==null">{{ label }}</span></div>
+          <svg class="cp-chart" :viewBox="'0 0 '+W+' '+H" role="img" :aria-label="'Temperatures over five days: '+series.map(function(s) { return s.name; }).join(', ')" @pointermove="move" @pointerdown="move" @pointerleave="hover=null">
+            <g v-for="t in ticks" :key="t"><line class="grid" :x1="L" :x2="W" :y1="y(t)" :y2="y(t)"/><text :x="L-5" :y="y(t)+4" text-anchor="end">{{ t }}</text></g>
+            <text v-for="(d,i) in days" :key="d" :x="x(i*24+12)" :y="H-5" text-anchor="middle">{{ d }}</text>
+            <polyline v-for="s in series" :key="s.name" :points="line(s.list)" :stroke="s.colour"/>
+            <line v-if="hover!==null" class="at" :x1="x(hover)" :x2="x(hover)" y1="6" :y2="H-B"/>
+          </svg>
+        </div>`,
+        methods: {
+            x: function(i) { return this.L+i/119*(this.W-this.L-2); },
+            y: function(t) { return 6+(this.range[1]-t)/(this.range[1]-this.range[0])*(this.H-this.B-6); },
+            line: function(list) { for (var i=0, out=[]; i<120; i++) out.push(this.x(i).toFixed(1)+","+this.y(list[this.from+i]).toFixed(1)); return out.join(" "); },
+            move: function(e) {
+                var box = e.currentTarget.getBoundingClientRect(), x = (e.clientX-box.left)/box.width*this.W;
+                this.hover = Math.max(0, Math.min(119, Math.round((x-this.L)/(this.W-this.L-2)*119)));
+            }
+        }
+    };
+
+    // ---------------------------------------------------------------------
+    // The tab
+    // ---------------------------------------------------------------------
+    var panel = {
+        components: { "cooling-window": window_card, "cooling-shades": shades, "cooling-chart": chart },
+        props: { plan: Object, selected: Object },      // selected: { kind: "room" or "opening", id } or null
+        emits: ["change", "pick", "paint"],
+        data: function() { return { store: store, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, place_text: null }; },
+        computed: {
+            cooling: function() { return this.plan.cooling || {}; },
+            site: function() { return this.cooling.site || {}; },
+            house: function() { return this.cooling.house || {}; },
+            placed: function() { return typeof this.site.lat==="number" && typeof this.site.lon==="number"; },
+            year: function() { return this.site.year || 2022; },
+            years: function() { for (var y=new Date().getFullYear()-1, out=[]; y>=2000; y--) out.push(y); return out; },
+            weather: function() { var w = store.weather; return w && (w.key==="file" || w.key===place_key(this.site)) ? w : null; },
+            // The plan read into the model's input. Before there is a place it is read as if in the middle of England, to list its windows
+            read: function() {
+                if (!store.loaded) return null;
+                var text = JSON.stringify(this.plan), plan = JSON.parse(text);
+                if (!plan.rooms.length) return { error: "Draw some rooms first." };
+                if (!this.placed) plan.cooling = Object.assign({}, plan.cooling, { site: { lat: 52.5, lon: -1.5 } });
+                try { return Object.freeze(cooling_plan.read(plan, this.weather ? Vue.toRaw(this.weather).data : null)); } catch (e) { return { error: e.message }; }
+            },
+            q: function() { return this.read && !this.read.error ? this.read : null; },
+            // what sizing cannot rest on guesses for
+            missing: function() {
+                return this.q ? this.q.assumed.filter(function(x) { return /^Build-up/.test(x.what) || x.what==="Surroundings"; }).map(function(x) { return x.what==="Surroundings" ? "surroundings" : x.what.charAt(0).toLowerCase()+x.what.slice(1); }) : [];
+            },
+            sized: function() { return !this.missing.length; },
+            units: function() { return this.q ? this.q.input.cooling.units : []; },
+            rooms: function() { return this.plan.rooms.filter(function(r) { return r.heated; }); },
+            room: function() { var s = this.selected; return s && s.kind==="room" ? this.plan.rooms.filter(function(r) { return r.id===s.id; })[0] || null : null; },
+            opening: function() { var s = this.selected; return s && s.kind==="opening" ? this.plan.openings.filter(function(o) { return o.id===s.id; })[0] || null : null; },
+            opening_win: function() { var o = this.opening; return o && this.q ? this.q.input.windows.filter(function(w) { return w.id===o.id; })[0] || null : null; },
+            has_roof: function() { var r = this.room; return !!(r && this.q && this.q.input.elements.some(function(e) { return e.a===r.id && e.type==="roof" && e.b==="air"; })); },
+            rooflights: function() { var r = this.room; return r && this.q ? this.q.input.windows.filter(function(w) { return w.room===r.id && w.tilt!==undefined; }) : []; },
+            passive: function() { return store.results.passive || null; },
+            active: function() { return store.results.active || null; },
+            before: function() {
+                if (store.compare==="kept" && store.kept) return store.kept.results;
+                if (store.compare==="bare" && store.results.bare) return { passive: store.results.bare, active: store.results["bare active"] };
+                return null;
+            },
+            rows: function() {
+                if (!this.passive || !this.q) return [];
+                var self = this;
+                function at(result, id) { return result ? result.rooms.filter(function(r) { return r.id===id; })[0] || null : null; }
+                function load(x) { return x && x.cooling_kwh>0 ? x.peak.cooling.value : null; }
+                return this.passive.rooms.map(function(p) {
+                    var a = at(self.active, p.id), b = self.before;
+                    var bp = b && at(b.passive, p.id), ba = b && at(b.active, p.id);
+                    return { id: p.id, name: self.q.names[p.id] || "", peak: p.peak.temperature, hours: over(p.temperature, 26), load: load(a), load_at: a && a.peak.cooling.time, kwh: a ? a.cooling_kwh : 0,
+                             felt: a ? a.peak.temperature.value : null, before: bp ? bp.peak.temperature.value : null, load_before: load(ba) };
+                }).sort(function(x, y) { return y.peak.value-x.peak.value; });
+            },
+            shown: function() {         // the room with its days drawn
+                var id = this.room ? this.room.id : this.opening_win ? this.opening_win.room : null;
+                return this.rows.filter(function(r) { return r.id===id; })[0] || this.rows[0] || null;
+            },
+            series: function() {
+                var s = this.shown;
+                if (!s || !this.passive || !this.weather || this.weather.data.T.length!==this.passive.hours) return null;
+                function of(result) { return result.rooms.filter(function(r) { return r.id===s.id; })[0].temperature; }
+                var out = [{ name: "Outdoors", colour: COLOURS.outdoors, list: this.weather.data.T }, { name: "No cooling", colour: COLOURS.passive, list: of(this.passive) }];
+                if (this.active && s.load!==null) out.push({ name: "Cooled", colour: COLOURS.active, list: of(this.active) });
+                return out;
+            },
+            // text that changes when the results would
+            key: function() {
+                if (!this.q || !this.placed || !this.weather) return null;
+                return this.weather.key+this.weather.label+JSON.stringify(Object.assign({}, this.q.input, { weather: null }));
+            },
+            paint: function() {
+                var out = {}, sized = this.sized;
+                this.rows.forEach(function(r) { out[r.id] = { value: (r.peak.value-COLD)/(HOT-COLD), text: r.peak.value.toFixed(1)+" °C", sub: sized && r.load!==null ? Math.round(r.load)+" W" : null }; });
+                return this.rows.length ? { from: COLD, to: HOT+"+ °C peak", rooms: out } : null;
+            },
+            window_list: function() {
+                var self = this, types = {};
+                return this.q ? this.q.input.windows.filter(function(w) { return w.glass>0; }).map(function(w) {
+                    var op = self.plan.openings.filter(function(o) { return o.id===w.id; })[0];
+                    return { id: w.id, room: w.room, rooflight: !op, name: self.q.names[w.room], about: (op ? (op.kind==="door" ? "Door" : "Window") : "Rooflight")+(w.tilt===0 ? ", flat" : ", "+compass(w.azimuth)), area: w.glass, g: w.g,
+                             shades: w.measures.map(function(m) { return m.kind==="canopy" ? "awning" : Math.round(m.share*100)+"%"; }).join(" + ") || "none", own: !!self.cooling.windows && !!self.cooling.windows[w.id] };
+                }) : [];
+            },
+            assumed: function() { return this.q ? this.q.assumed : []; },
+            notes: function() { return this.q ? this.q.notes.concat(this.passive ? this.passive.notes : []) : []; }
+        },
+        watch: {
+            key: { immediate: true, handler: function() { this.schedule(); } },
+            paint: { immediate: true, handler: function(p) { this.$emit("paint", p); } }
+        },
+        created: function() { var self = this; load().then(function() { self.restore_weather(); }); },
+        beforeUnmount: function() { clearTimeout(this.timer); },
+        template: `<div class="fp-panel cp">
+          <p v-if="store.problem" class="fp-warning">{{ store.problem }}</p>
+          <p v-else-if="!store.loaded" class="fp-muted">Loading…</p>
+          <template v-else>
+          <p v-if="read && read.error" class="fp-warn">{{ read.error }}</p>
+
+          <!-- What is selected on the plan -->
+          <div class="cp-card" v-if="q && opening">
+            <h3>{{ opening.kind=='door' ? 'Door' : 'Window' }}</h3>
+            <template v-if="opening_win">
+              <p class="fp-muted">{{ q.names[opening_win.room] }}, faces {{ compass(opening_win.azimuth) }} ({{ Math.round(opening_win.azimuth) }}°), {{ opening_win.width }} × {{ opening_win.height }} m<template v-if="!opening_win.glass">. Taken as a solid door that is kept shut: enter its glass if it has any</template></p>
+              <cooling-window :key="opening_win.id" :plan="plan" :win="opening_win" @change="$emit('change')" @copy="copy_window"></cooling-window>
+            </template>
+            <div class="fp-field" v-else-if="opening.kind=='door'"><label>Between rooms, it stands</label>
+              <select :value="door_state" @change="set_door($event.target.value)"><option value="">As assumed for these rooms</option><option value="always">Open day and night</option><option value="day">Open by day, 7:00 to 22:00</option><option value="open">Always open, no door</option><option value="shut">Shut</option><option v-if="door_state=='own'" value="own">As set in the file</option></select></div>
+            <p v-else class="fp-muted">This is not in an outside wall, so it has no sun and is not opened.</p>
+          </div>
+          <div class="cp-card" v-else-if="q && room">
+            <h3>{{ q.names[room.id] }}</h3>
+            <template v-if="room.heated">
+              <div class="fp-grid3">
+                <div class="fp-field"><label>Used as</label><select :value="q.uses[room.id]" @change="put(['rooms',room.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></div>
+                <div class="fp-field" v-if="q.uses[room.id]=='bedroom'"><label>People sleeping</label><input type="number" min="0" max="6" :value="room_set(room).people" placeholder="assumed" @change="put(['rooms',room.id,'people'], $event.target.value==='' ? undefined : Math.max(0, 1*$event.target.value))"></div>
+                <div class="fp-field"><label>Cool to</label><div class="fp-unit"><input type="number" step="0.5" min="18" max="30" :value="room_set(room).cooled ? room_set(room).setpoint || 25 : undefined" placeholder="not cooled" @change="set_cooled(room, $event.target.value)"><span>°C</span></div></div>
+              </div>
+            </template>
+            <div class="fp-grid2" v-if="has_roof">
+              <div class="fp-field"><label>Roof slope</label><div class="fp-unit"><input type="number" min="0" max="80" step="5" :value="(room_set(room).roof || {}).tilt" placeholder="flat" @change="set_roof('tilt', $event.target.value)"><span>°</span></div></div>
+              <div class="fp-field" v-if="(room_set(room).roof || {}).tilt>0"><label>Roof faces</label><div class="fp-unit"><input type="number" min="0" max="360" step="5" :value="room_set(room).roof.azimuth" @change="set_roof('azimuth', $event.target.value)"><span>° from N</span></div></div>
+            </div>
+            <template v-for="w in rooflights" :key="w.id">
+              <button class="fp-link" @click="store.light = store.light==w.id ? null : w.id">{{ store.light==w.id ? '▾' : '▸' }} Rooflight, {{ w.area.toFixed(1) }} m²</button>
+              <cooling-window v-if="store.light==w.id" :plan="plan" :win="w" rooflight @change="$emit('change')" @copy="copy_window"></cooling-window>
+            </template>
+          </div>
+
+          <!-- Results -->
+          <template v-if="!placed || !weather || !rows.length">
+            <template v-if="!selected"><h3>Summer temperatures and cooling</h3>
+            <p class="fp-muted">How warm each room gets through a real summer, what shades and open windows do about it, and the cooling that is left to provide.</p></template>
+            <ol class="cp-todo" v-if="q && (!placed || !weather)"><li>Enter where the house is, and get the weather.</li><li>Choose how it is built, and what surrounds it.</li><li>Set shades and which rooms to cool. Click a window or room on the plan to set it alone.</li></ol>
+          </template>
+          <p v-if="store.error" class="fp-warn">{{ store.error }}</p>
+          <p v-if="store.running && !rows.length" class="fp-muted">Calculating a year, ten minutes at a time…</p>
+          <div v-if="rows.length && q" :class="{'cp-old': store.running || store.key!==key}">
+            <div class="fp-results-head">
+              <div><span>Warmest room, no cooling</span><b>{{ rows[0].peak.value.toFixed(1) }} °C</b><span>{{ rows[0].name }}, {{ when(rows[0].peak.time) }}</span></div>
+              <div v-if="units.length && sized && active"><span>Cooling, highest all together</span><b>{{ (active.peak.cooling.value/1000).toFixed(1) }} kW</b><span>{{ when(active.peak.cooling.time) }}</span></div>
+              <div v-else><span>Cooling load</span><b>–</b><span>{{ units.length ? (sized ? 'calculating' : 'see below') : 'no rooms cooled' }}</span></div>
+            </div>
+            <p class="fp-warn" v-if="units.length && !sized">Loads are not shown yet, as guesses here can put a bedroom's load out by nearly half. Set: {{ missing.join(", ") }}.</p>
+            <div class="cp-row" style="margin-top:12px">
+              <div class="fp-field"><label>Compare with</label><select v-model="store.compare"><option value="none">Nothing</option><option value="bare">No shades, windows shut</option><option v-if="store.kept" value="kept">Kept at {{ store.kept.at }}</option></select></div>
+              <button @click="keep" :disabled="store.running" title="Keep these results, to compare with what you change next">Keep these</button>
+            </div>
+            <table class="fp-table fp-clickable cp-results">
+              <tr><th rowspan="2">Room</th><th :colspan="before ? 2 : 1">Hottest hour °C</th><th v-if="show_loads" :colspan="before ? 2 : 1">Cooling W</th></tr>
+              <tr><th class="num">Now</th><th class="num" v-if="before">{{ store.compare=='bare' ? 'Without' : 'Kept' }}</th><template v-if="show_loads"><th class="num">Now</th><th class="num" v-if="before">{{ store.compare=='bare' ? 'Without' : 'Kept' }}</th></template></tr>
+              <tr v-for="r in rows" :key="r.id" :class="{'cp-picked': shown && r.id==shown.id}" @click="$emit('pick', {kind:'room', id:r.id})">
+                <td>{{ r.name }}</td><td class="num"><b>{{ r.peak.value.toFixed(1) }}</b></td><td class="num cp-before" v-if="before">{{ r.before===null ? '–' : r.before.toFixed(1) }}</td>
+                <template v-if="show_loads"><td class="num"><b>{{ r.load===null ? '' : fmt(r.load) }}</b></td><td class="num cp-before" v-if="before">{{ r.load_before===null ? '' : fmt(r.load_before) }}</td></template>
+              </tr>
+              <tr class="fp-total-row" v-if="show_loads"><td>All together</td><td></td><td v-if="before"></td><td class="num">{{ fmt(active.peak.cooling.value) }}</td><td class="num cp-before" v-if="before">{{ before.active ? fmt(before.active.peak.cooling.value) : '' }}</td></tr>
+            </table>
+            <p class="fp-muted">Temperatures are with no active cooling, as felt: the mean of the air and the surfaces round it.<template v-if="show_loads"> Rooms peak at different hours, so all together is less than their sum. Loads have no margin added. About {{ fmt(Math.round(active.totals.cooling/10)*10) }} kWh of cooling in the year, good only to a factor of two in a low-energy house.</template></p>
+
+            <h4 v-if="shown">{{ shown.name }} <small>warmest days</small></h4>
+            <cooling-chart v-if="shown && series" :series="series" :t0="passive.t0" :at="(shown.peak.time-passive.t0)/3600e3"></cooling-chart>
+            <p class="fp-muted" v-if="shown">Over 26 °C for {{ fmt(shown.hours) }} hours of the year with no cooling.<template v-if="show_loads && shown.load!==null"> Cooled, its highest load is {{ fmt(shown.load) }} W, at {{ when(shown.load_at) }}, and it feels {{ shown.felt.toFixed(1) }} °C at most: the thermostat holds the air, and warm surfaces add to that.</template></p>
+          </div>
+
+          <!-- Settings of the house -->
+          <details class="fp-section" :open="store.open.place" @toggle="store.open.place=$event.target.open">
+            <summary>Place and weather <small>{{ weather ? weather.label : 'needed' }}</small></summary>
+            <div class="fp-field"><label>Latitude, longitude</label><input type="text" :value="place_text!==null ? place_text : placed ? site.lat+', '+site.lon : ''" placeholder="52.48, -1.90" inputmode="text" @change="set_place($event.target.value)"></div>
+            <p v-if="place_text!==null" class="fp-warning">Enter two numbers in degrees, with a minus for west: 52.48, -1.90</p>
+            <div class="cp-row">
+              <div class="fp-field"><label>Summer of</label><select :value="year" @change="put(['site','year'], 1*$event.target.value)"><option v-for="y in years" :key="y">{{ y }}</option></select></div>
+              <button class="primary" :disabled="!placed || store.fetching" @click="fetch_weather">{{ store.fetching ? 'Getting it…' : 'Get weather' }}</button>
+              <button @click="$refs.epw.click()" title="A design year or other EnergyPlus weather file">Open EPW</button>
+              <input type="file" ref="epw" style="display:none" accept=".epw" @change="open_epw">
+            </div>
+            <p v-if="store.weather_error" class="fp-warning">{{ store.weather_error }}</p>
+            <p v-if="weather" class="fp-muted">Reaches {{ weather.summary.max.toFixed(1) }} °C outdoors, with {{ weather.summary.days_over_25 }} days of 25 °C or more.<template v-if="weather.key!='file'"> Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</template></p>
+            <p class="fp-muted">Get weather sends the place, rounded to about 1 km, and the year to open-meteo.com, and nothing else. It is <b>free for non-commercial use only</b>: for paid work, use a weather file. Design to a hot summer: try a few.</p>
+          </details>
+
+          <details class="fp-section" v-if="q" :open="store.open.build" @toggle="store.open.build=$event.target.open">
+            <summary>Build-up and surroundings <small>{{ sized ? 'set' : missing.length+' to set' }}</small></summary>
+            <p class="fp-muted">Heavy surfaces indoors take up heat by day and give it back at night. U-values stay as they are on the plan.</p>
+            <div class="fp-grid2">
+              <div class="fp-field" v-for="b in BUILDS" :key="b[0]"><label>{{ b[1] }}</label>
+                <select :value="(house.build || {})[b[0]] || ''" @change="put(['house','build',b[0]], $event.target.value)"><option value="">Choose…</option><option v-for="(t,k) in b[2]" :key="k" :value="k">{{ t }}</option></select></div>
+              <div class="fp-field"><label>Insulation between timbers</label>
+                <select :value="house.insulation || ''" @change="put(['house','insulation'], $event.target.value)"><option value="">Assumed: mineral wool</option><option v-for="k in insulations" :key="k" :value="k">{{ k=='mineral' ? 'mineral wool' : k }}</option></select></div>
+            </div>
+            <details class="cp-fixed" v-if="type_list.length">
+              <summary>Set one construction on its own</summary>
+              <table class="fp-table cp-types"><tr v-for="t in type_list" :key="t.name"><td>{{ t.name }}</td><td class="num"><select :value="((cooling.types || {})[t.name] || {}).build || ''" @change="put(['types',t.name,'build'], $event.target.value)"><option value="">As above</option><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select></td></tr></table>
+            </details>
+            <div class="cp-sub">Surroundings</div>
+            <p class="fp-muted">How far up houses, trees and hills hide the sky, in degrees, from a ground floor window. Open ground is about 5. Across a street it is often 20 to 30. A phone's level app can measure it.</p>
+            <div class="fp-row">
+              <div class="fp-field" style="margin:0"><select :value="horizon_kind" @change="set_horizon_kind($event.target.value)" aria-label="Surroundings"><option value="">Choose…</option><option value="one">The same all round</option><option value="eight">By direction</option><option v-if="horizon_kind=='own'" value="own">As set in the file</option></select></div>
+              <div class="fp-unit fp-field" style="margin:0;flex-direction:row" v-if="horizon_kind=='one'"><input type="number" min="0" max="80" style="width:70px" aria-label="Degrees all round" :value="house.horizon" @change="set_horizon(null, $event.target.value)"><span>°</span></div>
+            </div>
+            <div class="fp-grid4" v-if="horizon_kind=='eight'"><div class="fp-field" v-for="(d,i) in HORIZON" :key="d"><label>{{ d }}</label><input type="number" min="0" max="80" :value="house.horizon[i]" @change="set_horizon(i, $event.target.value)"></div></div>
+          </details>
+
+          <details class="fp-section" v-if="q" :open="store.open.windows" @toggle="store.open.windows=$event.target.open">
+            <summary>Windows and shades <small>{{ window_list.length }}</small></summary>
+            <p class="fp-muted">For every window with no setting of its own. Click a window below or on the plan to set it alone.</p>
+            <div class="fp-field"><label>Windows are opened</label>
+              <select :value="(house.open || []).join('+')" @change="put(['house','open'], $event.target.value ? $event.target.value.split('+') : undefined)"><option value="">Assumed: 100 mm when the room is warm</option><option v-for="w in WAYS" :key="w[0]" :value="w[0]">{{ w[1] }}</option></select>
+              <small class="fp-muted">Never while it is warmer outside than in. Think of noise, safety and security at night.</small></div>
+            <cooling-shades :list="house.measures || []" @change="put(['house','measures'], $event.length ? $event : undefined)"></cooling-shades>
+            <table class="fp-table fp-clickable" style="margin-top:8px">
+              <tr><th>Window</th><th class="num">Glass m²</th><th class="num" title="Share of the sun's heat the glass lets through">g</th><th title="Sun's heat let through when in use">Shades</th></tr>
+              <tr v-for="w in window_list" :key="w.id" @click="pick_window(w)"><td>{{ w.name }}<br><small class="fp-muted">{{ w.about }}<template v-if="w.own">, own settings</template></small></td><td class="num">{{ w.area.toFixed(1) }}</td><td class="num">{{ w.g }}</td><td>{{ w.shades }}</td></tr>
+            </table>
+          </details>
+
+          <details class="fp-section" v-if="q" :open="store.open.rooms" @toggle="store.open.rooms=$event.target.open">
+            <summary>Rooms to cool <small>{{ units.length ? units.length+' cooled' : 'none' }}</small></summary>
+            <div class="fp-buttons" style="margin-top:0"><button @click="cool_lived_in">Cool bedrooms and living rooms</button><button v-if="units.length" @click="cool_none">None</button></div>
+            <table class="fp-table cp-rooms">
+              <tr><th>Cool</th><th>Room</th><th>Used as</th><th class="num">Air at °C</th></tr>
+              <tr v-for="r in rooms" :key="r.id">
+                <td><input type="checkbox" :checked="!!room_set(r).cooled" :aria-label="'Cool '+q.names[r.id]" @change="set_cooled(r, $event.target.checked ? 25 : '')"></td><td>{{ q.names[r.id] }}</td>
+                <td><select :value="q.uses[r.id]" :aria-label="'Use of '+q.names[r.id]" @change="put(['rooms',r.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></td>
+                <td class="num"><input v-if="room_set(r).cooled" type="number" step="0.5" min="18" max="30" :aria-label="'Temperature of '+q.names[r.id]" :value="room_set(r).setpoint || 25" @change="set_cooled(r, $event.target.value)"></td>
+              </tr>
+            </table>
+            <p class="fp-muted">Each room is given all the cooling it needs, to find its load. Sizing units comes later.</p>
+          </details>
+
+          <details class="fp-section" v-if="q" :open="store.open.assumed" @toggle="store.open.assumed=$event.target.open">
+            <summary>Assumed, please check <small>{{ assumed.length }}</small></summary>
+            <ul class="cp-assumed"><li v-for="x in assumed" :key="x.what+x.value">{{ x.what }}: <b>{{ x.value }}</b><small class="fp-muted" v-if="x.where.length"> {{ x.where.length>3 ? x.where.length+' places' : x.where.join('; ') }}</small></li></ul>
+            <template v-if="notes.length"><div class="cp-sub">Notes</div><ul class="cp-assumed"><li v-for="n in notes" :key="n">{{ n }}</li></ul></template>
+          </details>
+          <p class="fp-muted">An indication, not a compliance check. Humidity is not modelled, and results have not been compared with measurements in a real house. <a href="https://github.com/TrystanLea/heatlossjs/blob/master/docs/cooling-methodology.md" target="_blank" rel="noopener">Method and tests</a></p>
+          </template>
+        </div>`,
+        methods: {
+            fmt: function(x) { return Math.round(x).toLocaleString("en-GB"); },
+            when: function(ms) { return when(ms); },
+            compass: compass,
+            put: function(path, v) { put(this.plan, path, v); this.$emit("change"); },
+            room_set: function(r) { return (this.cooling.rooms || {})[r.id] || {}; },
+
+            // ---- weather
+            set_place: function(text) {
+                var m = text.trim().match(/^(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)$/);
+                if (!text.trim()) { this.place_text = null; put(this.plan, ["site", "lat"], undefined); this.put(["site", "lon"], undefined); return; }
+                if (!m || Math.abs(m[1])>66 || Math.abs(m[2])>180) { this.place_text = text; return; }
+                this.place_text = null;
+                put(this.plan, ["site", "lat"], 1*m[1]);
+                this.put(["site", "lon"], 1*m[2]);
+                this.restore_weather();
+            },
+            // Weather fetched before is kept in the browser, so it need not be asked for again
+            restore_weather: function() {
+                if (!store.loaded || this.weather || !this.placed) return;
+                try {
+                    var s = JSON.parse(localStorage.getItem(WEATHER_KEY));
+                    if (s && s.key===place_key(this.site)) set_weather(s.data, s.key, s.label);
+                } catch (e) {}
+            },
+            fetch_weather: function() {
+                var site = this.site, key = place_key(site), year = this.year;
+                store.fetching = true;
+                store.weather_error = null;
+                cooling_weather.fetch_year(site.lat, site.lon, year).then(function(data) {
+                    set_weather(data, key, String(year));
+                    try { localStorage.setItem(WEATHER_KEY, JSON.stringify({ key: key, label: String(year), data: data })); } catch (e) {}
+                }).catch(function(e) { store.weather_error = "The weather could not be fetched: "+e.message; }).then(function() { store.fetching = false; });
+            },
+            open_epw: function(e) {
+                var self = this, file = e.target.files[0], reader = new FileReader();
+                e.target.value = "";
+                if (!file) return;
+                reader.onload = function() {
+                    try {
+                        var data = cooling_weather.read_epw(reader.result);
+                        set_weather(data, "file", file.name);
+                        if (!self.placed) { put(self.plan, ["site", "lat"], data.lat); self.put(["site", "lon"], data.lon); self.place_text = null; }
+                    } catch (err) { store.weather_error = err.message; }
+                };
+                reader.readAsText(file);
+            },
+
+            // ---- calculation
+            schedule: function() {
+                var self = this;
+                clearTimeout(this.timer);
+                if (!this.key || this.key===store.key) return;
+                this.timer = setTimeout(function() { self.calculate(); }, 500);
+            },
+            calculate: function() {
+                if (!this.key || this.key===store.key) return;
+                store.key = this.key;
+                var input = this.q.input, bare = Object.assign({}, input, { windows: input.windows.map(function(w) { return Object.assign({}, w, { measures: [], opening: undefined }); }) });
+                function idle(x) { return Object.assign({}, x, { cooling: Object.assign({}, x.cooling, { units: [] }) }); }
+                var jobs = [{ name: "passive", input: idle(input) }];
+                if (input.cooling.units.length) jobs.push({ name: "active", input: input });
+                jobs.push({ name: "bare", input: idle(bare) });
+                if (input.cooling.units.length) jobs.push({ name: "bare active", input: bare });
+                run(jobs);
+            },
+            keep: function() {
+                store.kept = { at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), results: { passive: store.results.passive, active: store.results.active } };
+                store.compare = "kept";
+            },
+
+            // ---- settings
+            set_horizon_kind: function(kind) {
+                if (kind==="own") return;
+                var h = this.house.horizon, first = Array.isArray(h) ? Math.round(h.reduce(function(a, x) { return a+x; }, 0)/h.length) : h===undefined ? 10 : h;
+                this.put(["house", "horizon"], kind==="one" ? first : kind==="eight" ? HORIZON.map(function() { return first; }) : undefined);
+            },
+            set_horizon: function(i, v) {
+                v = Math.min(80, Math.max(0, 1*v || 0));
+                if (i===null) { this.put(["house", "horizon"], v); return; }
+                var list = this.house.horizon.slice();
+                list[i] = v;
+                this.put(["house", "horizon"], list);
+            },
+            set_cooled: function(r, t) {
+                var on = 1*t>0;
+                put(this.plan, ["rooms", r.id, "setpoint"], on ? Math.min(30, Math.max(18, 1*t)) : undefined);
+                this.put(["rooms", r.id, "cooled"], on || undefined);
+            },
+            cool_lived_in: function() {
+                var self = this;
+                this.rooms.forEach(function(r) {
+                    if (LIVED_IN.indexOf(self.q.uses[r.id])<0 || self.room_set(r).cooled) return;
+                    put(self.plan, ["rooms", r.id, "cooled"], true);
+                    put(self.plan, ["rooms", r.id, "setpoint"], 25);
+                });
+                this.$emit("change");
+            },
+            cool_none: function() { var self = this; this.rooms.forEach(function(r) { put(self.plan, ["rooms", r.id, "cooled"], undefined); put(self.plan, ["rooms", r.id, "setpoint"], undefined); }); this.$emit("change"); },
+            set_roof: function(key, v) {
+                var roof = Object.assign({ tilt: 0, azimuth: 180 }, this.room_set(this.room).roof);
+                roof[key] = Math.max(0, Math.min(key==="tilt" ? 80 : 360, 1*v || 0));
+                this.put(["rooms", this.room.id, "roof"], key==="tilt" && v==="" ? undefined : roof);
+            },
+            set_door: function(v) {
+                if (v==="own") return;
+                this.put(["doors", this.opening.id], { always: { kind: "door", open: [0, 24] }, day: { kind: "door", open: [7, 22] }, open: { kind: "open" }, shut: { kind: "shut" } }[v]);
+            },
+            // Glass, opening and shades of one window to all the rest. Where a window is, and what shades it there, stays its own
+            copy_window: function(id) {
+                var self = this, from = get(this.plan, ["windows", id]) || {}, light = !this.plan.openings.some(function(o) { return o.id===id; });
+                this.q.input.windows.forEach(function(w) {
+                    if (w.id===id || !(w.glass>0)) return;
+                    var other = !self.plan.openings.some(function(o) { return o.id===w.id; });
+                    ["panes", "g", "measures"].concat(light || other ? [] : ["open"]).forEach(function(k) { put(self.plan, ["windows", w.id, k], clone(from[k])); });
+                });
+                this.$emit("change");
+            },
+            pick_window: function(w) {
+                if (w.rooflight) store.light = w.id;
+                this.$emit("pick", w.rooflight ? { kind: "room", id: w.room } : { kind: "opening", id: w.id });
+            }
+        }
+    };
+    Object.assign(panel.computed, {
+        show_loads: function() { return this.sized && this.units.length>0 && !!this.active; },
+        insulations: function() { return Object.keys(cooling_plan.INSULATION); },
+        type_list: function() { var t = this.q.types; return Object.keys(t).sort().map(function(k) { return { name: k }; }); },
+        horizon_kind: function() { var h = this.house.horizon; return h===undefined ? "" : !Array.isArray(h) ? "one" : h.length===8 ? "eight" : "own"; },
+        door_state: function() {
+            var s = get(this.plan, ["doors", this.opening.id]);
+            return !s ? "" : s.kind==="open" || s.kind==="shut" ? s.kind : same(s.open, [0, 24]) ? "always" : same(s.open, [7, 22]) ? "day" : "own";
+        }
+    });
+
+    return {
+        register: function(app) { app.component("cooling-panel", panel); },
+        reset: reset,
+        type_renamed: function(plan, from, to) {
+            var t = get(plan, ["types"]);
+            if (t && t[from]) { t[to] = t[from]; delete t[from]; }
+        },
+        // Rooflights are known by their place in the room's list, so those after one that goes move up
+        extra_removed: function(plan, room, i) {
+            var w = get(plan, ["windows"]);
+            if (!w) return;
+            put(plan, ["windows", room.id+"/"+i], undefined);
+            Object.keys(w).forEach(function(k) {
+                var m = k.match(/^(.*)\/(\d+)$/);
+                if (m && m[1]===room.id && 1*m[2]>i) { w[room.id+"/"+(m[2]-1)] = w[k]; delete w[k]; }
+            });
+        }
+    };
+})();

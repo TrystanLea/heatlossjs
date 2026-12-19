@@ -110,7 +110,7 @@ kbd {
   min-height: 0;
 }
 .fp-tabs { display: flex; border-bottom: 1px solid var(--line); }
-.fp-tabs button { flex: 1; border: none; border-radius: 0; padding: 10px; background: transparent; color: var(--muted); border-bottom: 2px solid transparent; }
+.fp-tabs button { flex: 1 1 auto; border: none; border-radius: 0; padding: 10px 4px; background: transparent; color: var(--muted); border-bottom: 2px solid transparent; }
 .fp-tabs button.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .fp-panel { padding: 14px 16px 30px; overflow-y: auto; flex: 1; }
 

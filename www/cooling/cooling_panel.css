@@ -1,0 +1,28 @@
+.cp-todo { margin: 0 0 12px; padding: 10px 12px 10px 28px; border-radius: 8px; background: var(--accent-soft); line-height: 1.6; }
+.cp-card { border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 14px; }
+.cp-card h3 { margin-top: 0; }
+.cp-card .fp-stats { margin-bottom: 10px; }
+.cp-old { opacity: 0.45; }
+.cp-results th[colspan] { text-align: center; }
+.cp-before { color: var(--muted); }
+.cp-results tr.cp-picked td { background: var(--accent-soft); }
+.cp-measure { background: var(--bg); border-radius: 8px; padding: 8px 10px 0; margin-bottom: 8px; position: relative; }
+.cp-measure > .fp-x { position: absolute; top: 2px; right: 2px; z-index: 1; }
+.cp-measure .fp-field { margin-bottom: 8px; }
+.cp-measure .fp-field input, .cp-measure .fp-field select { background: #fff; }
+.cp-sub { margin: 12px 0 6px; font-weight: 600; font-size: 13px; }
+.cp-fixed summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0 8px; }
+.cp-rooms select, .cp-rooms input[type=number], .cp-types select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 5px; background: #fff; max-width: 100%; }
+.cp-rooms input[type=number] { width: 56px; text-align: right; }
+.cp-assumed { margin: 0; padding-left: 18px; line-height: 1.45; font-size: 13px; }
+.cp-assumed li { margin-bottom: 5px; }
+.cp-chart { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.cp-chart text { font-size: 11px; fill: var(--muted); }
+.cp-chart line.grid { stroke: var(--line); stroke-width: 1; }
+.cp-chart line.at { stroke: var(--ink); stroke-width: 1; }
+.cp-chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.cp-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+.cp-key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.cp-key b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.cp-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.cp-row .fp-field { margin-bottom: 0; flex: 1; }

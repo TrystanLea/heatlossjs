@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=46" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=47" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -233,7 +233,10 @@
         <label title="Colour rooms by heat loss per m²"><input type="checkbox" v-model="show_heat"> Heat map</label>
       </div>
 
-      <div class="fp-legend" v-if="show_heat && calc">
+      <div class="fp-legend" v-if="tab=='cooling' && cooling_paint">
+        <span>{{ cooling_paint.from }}</span><div class="fp-legend-bar"></div><span>{{ cooling_paint.to }}</span>
+      </div>
+      <div class="fp-legend" v-else-if="show_heat && calc">
         <span>0</span><div class="fp-legend-bar"></div><span>{{ max_wm2 }}+ W/m²</span>
       </div>
     </div>
@@ -245,7 +248,10 @@
         <button :class="{active: tab=='building'}" @click="tab='building'">Building</button>
         <button :class="{active: tab=='emitters'}" @click="tab='emitters'">Emitters</button>
         <button :class="{active: tab=='results'}" @click="tab='results'">Results</button>
+        <button v-if="has_cooling" :class="{active: tab=='cooling'}" @click="tab='cooling'">Cooling</button>
       </nav>
+
+      <cooling-panel v-if="has_cooling && tab=='cooling'" :plan="plan" :selected="sel" @change="commit" @pick="cooling_pick" @paint="cooling_paint=$event"></cooling-panel>
 
       <div class="fp-panel" v-if="tab=='details'">
 
@@ -415,7 +421,7 @@
                 <select v-model="x.type" @change="commit"><option v-for="t in element_type_names" :key="t" :value="t">{{ t }}</option></select>
                 <div class="fp-unit"><input type="number" step="0.1" v-model.number="x.area" @change="commit"><span>m²</span></div>
                 <select v-model="x.boundary" @change="commit"><option v-for="b in boundary_names" :key="b" :value="b">{{ b }}</option></select>
-                <button class="fp-x" @click="remove_item(selected_room.extra,i)" title="Remove">×</button>
+                <button class="fp-x" @click="remove_extra(selected_room,i)" title="Remove">×</button>
               </div>
             </details>
           </template>
@@ -1151,16 +1157,17 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/ufh.js?v=46"></script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=46"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=46"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=46"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=46"></script>
-<script type="text/javascript" src="floorplan/ufh_designer.js?v=46"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=46"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=46"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=46"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=46"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=46"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=47"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=47"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=47"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=47"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=47"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=47"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=47"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=47"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=47"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=47"></script>
+<script type="text/javascript" src="cooling/cooling_panel.js?v=47"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=47"></script>
 </body>
 </html>

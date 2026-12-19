@@ -2,7 +2,7 @@
 
 How HeatLossJS will work out summer temperatures and cooling loads room by room, what that rests on, and how far to trust it.
 
-**Status, December 2026.** The calculation is in `www/cooling/cooling_model.js`, and `cooling_plan.js` beside it reads its input from a floor plan, but no page uses them yet. It came from a prototype built for one near-Passivhaus house in the western UK, called the *test house* below, and matches it within 0.00001 °C at every hour. Parts marked **[planned]** have not been built or tested. The build order is in [cooling-implementation-plan.md](cooling-implementation-plan.md).
+**Status, December 2026.** The calculation is in `www/cooling/cooling_model.js`, `cooling_plan.js` beside it reads its input from a floor plan, and the Cooling tab of the floor plan builder shows the results. It came from a prototype built for one near-Passivhaus house in the western UK, called the *test house* below, and matches it within 0.00001 °C at every hour. Parts marked **[planned]** have not been built or tested. The build order is in [cooling-implementation-plan.md](cooling-implementation-plan.md).
 
 ## In short
 
@@ -93,7 +93,7 @@ Each window can have its own measures, and each measure has a rule for when it i
 | Night opening | 200 mm | From 21 °C in the room |
 | Inside doors | Open or shut | By hour |
 
-Windows shut when it is warmer outside than in. In HeatLossJS, every measure is set for each window separately. The page to set them, with defaults for the whole house, is **[planned]**.
+Windows shut when it is warmer outside than in. In HeatLossJS, every measure can be set for each window separately, with defaults for the whole house.
 
 ### People and appliances
 

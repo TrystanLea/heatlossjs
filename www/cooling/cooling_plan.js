@@ -1,9 +1,11 @@
 // =========================================
 // From a floor plan to the input of cooling_model.js
 // =========================================
-// read(plan, weather): { input, names, assumed, notes }. plan: from plan_file.read(), and not changed
+// read(plan, weather): { input, names, uses, types, assumed, notes }. plan: from plan_file.read(), and not changed
 //   input:   for cooling_model.run()
 //   names:   { room id: name }
+//   uses:    { room id: use }
+//   types:   { element type that stores heat: kind, as in house.build }
 //   assumed: what the plan does not say and was filled in: [{ what, value, where: [names] }], for the user to check
 //   notes:   things in the plan that could not be modelled as drawn
 //
@@ -153,7 +155,7 @@ var cooling_plan = (function() {
         if (en && house.ventilation_rate===1 && list.some(function(r) { return r.supply || r.extract; })) assume("Mechanical ventilation", "runs at the flows entered for heating design");
 
         // ---- elements
-        var extra_at = {}, elements = [], made_of = [], extras = [], windows = [], links = [], envelope = {}, plain = {};
+        var types = {}, extra_at = {}, elements = [], made_of = [], extras = [], windows = [], links = [], envelope = {}, plain = {};
         function build_of(type, kind) {
             var s = set.types[type] || {};
             if (!s.insulation && !(c.house || {}).insulation && (kind==="wall" || kind==="roof")) assume("Insulation between timbers or in cavities", house.insulation, type);
@@ -172,6 +174,7 @@ var cooling_plan = (function() {
                 else { rooms[from][to==="ground" ? "ground_bridges" : "bridges"] += U*area; plain[type] = true; }
                 return;
             }
+            types[type] = kind;
             elements.push({ type: TYPES[kind], a: from, b: to, area: area, azimuth: azimuth || 0, tilt: tilt || 0, layers: layers });
             made_of.push(type);
         }
@@ -415,7 +418,7 @@ var cooling_plan = (function() {
             input: { site: Object.assign({ lat: c.site.lat, lon: c.site.lon, ground: ground }, c.site.wind_share!==undefined && { wind_share: c.site.wind_share }), weather: weather, rooms: list, elements: elements, windows: windows, links: links,
                      ventilation: { recovery: en ? Math.min(1, Math.max(0, (1*vent.heat_recovery || 0)/100)) : 0, transfers: transfers },
                      cooling: Object.assign({ units: units }, c.cooling) },
-            names: a.names, uses: uses, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
+            names: a.names, uses: uses, types: types, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
     }
 
