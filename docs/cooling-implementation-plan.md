@@ -2,7 +2,9 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stage 1 is done: `www/cooling/cooling_model.js` and `tools/ashrae140/`. No page uses the model yet. Next: stage 2.
+**Status, 19 December 2026:** stages 1 and 2 are done: the model, and reading it from a floor plan with real weather. No page uses them yet. Next: rooflights, then stage 3.
+
+To try it: `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
 
 ## Rules
 
@@ -41,7 +43,7 @@ For whoever builds it, including Claude sessions starting fresh. Read [cooling-m
 - **Wrong input stops the run** with a message. Doubtful input, such as ventilation that does not balance, comes back in `notes`.
 - **Set by the caller, with no default:** ground temperature (`site.ground`) if a floor is on the ground, and the flows of air from room to room (`ventilation.transfers`).
 
-Not there yet: rooflights (windows are taken as vertical), windows that open in step with the room's temperature (for TM59, stage 5), and a neighbour's side of a party wall.
+Not there yet: rooflights (windows are taken as vertical), and windows that open in step with the room's temperature (for TM59, stage 5).
 
 ## What to port
 
@@ -64,7 +66,7 @@ HeatLossJS already has room shapes and heights, window places and sizes, wall di
 
 | Needed | Where it goes | Default |
 |---|---|---|
-| Latitude, longitude, height | `plan.cooling.site` | Asked for |
+| Latitude, longitude | `plan.cooling.site` | Asked for |
 | Room use (bedroom, living, kitchen, study, bathroom, circulation) | By room | Guessed from the name, as `guess_temperature` does |
 | Number of people | By room | By use |
 | Heat storage | By element type | Light, medium or heavy build-up, scaled to keep the entered U-value; layers optional |
@@ -79,8 +81,11 @@ HeatLossJS already has room shapes and heights, window places and sizes, wall di
 
 - **Keep exact angles.** `orientation_name` rounds to eight directions. The model needs the bearing from the wall's normal and `plan.north`.
 - **Some "elements" are not walls.** Plans may give open-plan openings and inside doors a high U-value (15 or 35 W/m²K) to stand in for air movement. These must become `links`, or the air is counted twice.
-- **`extra` items** have an area and a boundary but no direction, and are also used for thermal bridges, where the area is really W/K. Treat them as having no storage or sun, and list them to the user.
+- **`extra` items** have an area and a boundary but no direction, and are also used for thermal bridges, where the area is really W/K. Where the type is one the room also has drawn, they are more of the same wall, roof or floor, and are spread over it. Anything else has no storage or sun, and is listed to the user.
+- **Rooflights** are often entered as `extra` areas. The model has no sloping glass yet, so their sun is left out and the user is warned that results are too low.
+- **Plans can have boundaries of their own**, such as "outside -2" for a sheltered side or "ground 5". What each stands for is guessed from its name and temperature, and listed.
 - **Unheated rooms** have no elements in the generated calculation. Take them from the plan, as rooms that float.
+- **Most plans have no inside doors drawn.** Rooms with no way in are joined to the rest by an assumed door.
 - **Party walls:** take the neighbour as the same temperature as the room.
 - **Roofs** are drawn flat. Ask for pitch and direction, or treat as flat and say so.
 - **Room temperatures in the plan are for heating.** Do not reuse them as cooling settings.
@@ -89,11 +94,12 @@ Everything is saved under `plan.cooling`, keyed by room, opening and element typ
 
 ## Weather
 
-- **Open-Meteo's archive can be read from a browser** (checked December 2026). It has every variable needed, including direct-normal sun. Check its terms of use and whether its hourly sun is for the hour before or after.
+- **Open-Meteo's archive can be read from a browser** (checked December 2026). It has every variable needed, including direct-normal sun. Its sun is the average of the hour before the time given (checked against the sun's height).
+- **Open-Meteo is free for non-commercial use only**, up to 10,000 requests a day, and asks for credit (CC BY 4.0). Installers working for customers need a paid plan or a file of their own.
 - **PVGIS cannot be read from a browser**, as it does not send the header that allows it. The desktop version could fetch it.
 - A request sends the house's location to an outside service. Say so first, round it to about 1 km, and send nothing else.
 - Read EPW files too, for design years that the user supplies.
-- The prototype's evidence used PVGIS sun. Compare the two sources for one place before relying on Open-Meteo.
+- The prototype's evidence used PVGIS sun. Compared for Birmingham Airport in 2022, Open-Meteo has 31% more direct and 16% less diffuse sun from May to September, and 5% more in all. Room peaks in the example house differ by up to 0.1 °C, and peak loads by up to 4%. One place and one year only.
 
 ## Stages
 
@@ -125,9 +131,25 @@ Port the calculation to `cooling_model.js`, with nothing about one house left in
 
 `cooling_plan.js` and `cooling_weather.js`, with the simple shading and the defaults above.
 
+**Done, 19 December 2026**, but for one room's load.
+
 - **Done when:** the near-Passivhaus example runs from its plan, areas and volumes match `floorplan_model`, and every assumed input is listed.
 - **And:** results are set beside the prototype's for the test house, with the differences put down to shading, storage or areas. Agree what is close enough before running it.
 - **And:** overhang sums match ASHRAE cases 610, 630, 910 and 930. *Done in stage 1, as the test cases needed them.*
+
+The example is a drawing of the test house, so it was set beside the prototype over five summers, with people using the house in two ways and with cooling. Agreed beforehand: peak temperatures within 1 °C, peak loads within 20%.
+
+| Largest difference from the prototype | Peak temperature | Room's peak load | House's peak load |
+|---|---|---|---|
+| **What a careful user would enter:** build-ups, horizon by compass direction, eaves, canopies, roof slope | 0.9 °C | 16%, but the living room 14–37% too high | 2% |
+| **Defaults only** | 1.7 °C | Bedrooms up to 44% too low | 8% |
+
+- **The living room** is behind a glass-roofed veranda. It was entered as letting 80% of light through, without its rafters, beam and posts. It was left so, and not adjusted to fit.
+- **Defaults are not good enough to size cooling on**, and for bedrooms they err the wrong way. Stage 3 must ask for build-up and horizon before it shows loads.
+- **Three faults were found by comparing the inputs** and fixed: extra areas had no storage, all insulation was taken as mineral wool, and sliding doors had the frame of one leaf. Before that, peaks were up to 2.6 °C too high. The insulation type (cellulose) was entered after seeing this, so it is not an independent test.
+- **Yearly heating is 11–25% above the prototype**, as the plan's room temperatures are higher than its 20 °C. With 20 °C in both, the gap closed to about 1% in the one year tried (2022).
+- **Heat loss** to outside and ground is the same as the plan's own U-values give, in five real plans.
+- **`floorplan_model.js`** now also returns `sources`, what each generated element was made from. Heating results are unchanged in nine plans.
 
 ### 3. Interface and passive measures
 

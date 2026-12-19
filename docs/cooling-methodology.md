@@ -2,7 +2,7 @@
 
 How HeatLossJS will work out summer temperatures and cooling loads room by room, what that rests on, and how far to trust it.
 
-**Status, December 2026.** The calculation is in `www/cooling/cooling_model.js`, but no page uses it yet. It came from a prototype built for one near-Passivhaus house in the western UK, called the *test house* below, and matches it within 0.00001 °C at every hour. Parts marked **[planned]** have not been built or tested. The build order is in [cooling-implementation-plan.md](cooling-implementation-plan.md).
+**Status, December 2026.** The calculation is in `www/cooling/cooling_model.js`, and `cooling_plan.js` beside it reads its input from a floor plan, but no page uses them yet. It came from a prototype built for one near-Passivhaus house in the western UK, called the *test house* below, and matches it within 0.00001 °C at every hour. Parts marked **[planned]** have not been built or tested. The build order is in [cooling-implementation-plan.md](cooling-implementation-plan.md).
 
 ## In short
 
@@ -64,6 +64,8 @@ The prototype traces rays from every window past the house, trees and hills, usi
 
 The overhang and fin sums are tested by the shaded ASHRAE cases below. Reveals and the horizon are checked only against hand formulas.
 
+In the test house, these simple inputs gave a share of direct sun within about 0.1 of the traced one for most windows. The exception was a door behind a glass-roofed veranda: 0.85 against about 0.65 in summer, as the timbers of its roof were left out. Room peaks were within 0.9 °C of the traced model, and most rooms' peak loads within 16%. With defaults only, bedroom loads were up to 44% too low. **Enter the build-up and the horizon before relying on a load.**
+
 **This matters.** In the test house the windows see about half the open sky a bare wall would, and almost none of the horizon to the south and west. Without surroundings entered, loads will be too high.
 
 ### Air
@@ -119,6 +121,7 @@ Three things must be shown next to the result:
 
 Hourly temperature, dew point, cloud, wind speed and direction, and direct and diffuse sun.
 
+- **Source:** HeatLossJS reads real years from Open-Meteo, or a file the user supplies. The evidence here used PVGIS. The two give room peaks within 0.1 °C and peak loads within 4% for one place and year.
 - **Real years:** the prototype uses the four hottest summers of 2005–2023 and one ordinary one, with a fixed number of degrees added for a warmer climate. Gridded weather smooths the hottest hours, so peaks may be understated.
 - **Design years:** CIBSE's files are licensed, so users supply their own **[planned]**. TM59 2017 uses the DSY1 file for the 2020s, high emissions, 50th percentile. TM59 2026 uses one for the 2050s.
 

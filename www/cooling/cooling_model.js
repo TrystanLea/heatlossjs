@@ -27,6 +27,7 @@
 //   elements: [{ type, a, b, area, azimuth, tilt, layers: [{ d, k, c }] }]
 //       type: "wall", "roof", "floor", "inside wall" or "upper floor". a: the room inside, or below an upper floor
 //       b: "air", "ground", "below" (open air out of the sun) or the other room, which is the same for a partition that stands in one room
+//       "neighbour" for a party wall, floor or ceiling, with a home at the same temperature beyond it
 //       tilt: 90 for a wall, 0 for a flat roof
 //       layers from a to b: thickness, W/mK, kJ/m3K
 //   windows: [{ id, room, azimuth, area, glass, u, g, width, height, wall_ratio, glazing, opening, shading, measures }]
@@ -336,6 +337,7 @@ var cooling_model = (function() {
         var n = r.length, film = FILMS[e.type], G = [];
         // conductances between the middles of slices, per m2, from side a to side b
         for (i=0; i<=n; i++) G.push(1/((i ? r[i-1]/2 : film[0]) + (i<n ? r[i]/2 : film[1])));
+        if (e.b==="neighbour") G[n] = 0;        // no heat passes the far side
         var C = c.map(function(x) { return x/DT; }), pivot = new Float64Array(n), up = new Float64Array(n);
         for (i=0; i<n; i++) { pivot[i] = C[i]+G[i]+G[i+1] - (i ? G[i]*up[i-1] : 0); up[i] = G[i+1]/pivot[i]; }
         function slices(d) {
@@ -395,7 +397,7 @@ var cooling_model = (function() {
             room(e.a, name); number(e.area, name+" area");
             if (e.area<0) fail(name+" has an area below nothing");
             if (inside) room(e.b, name);
-            else if (e.b==="air" ? e.type==="floor" : e.b!=="ground" && e.b!=="below") fail(name+" cannot have "+e.b+" on its far side");
+            else if (e.b==="air" ? e.type==="floor" : e.b!=="ground" && e.b!=="below" && e.b!=="neighbour") fail(name+" cannot have "+e.b+" on its far side");
             if (e.b==="air") { number(e.azimuth, name+" azimuth"); number(e.tilt, name+" tilt"); }
             if (e.b==="ground") to_ground = true;
             if (!e.layers || !e.layers.length) fail(name+" has no layers");

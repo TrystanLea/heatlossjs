@@ -573,10 +573,11 @@ var floorplan_model = (function () {
             };
         });
 
-        // Each item becomes one element, referenced by one room or linked between two
+        // Each item becomes one element, referenced by one room or linked between two.
+        // source: what it was made from, for the cooling mode: { part, rooms: [from, to], wall, opening }
         var items = [];
-        function add_item(el, refs, subtract) {
-            items.push({el: el, refs: refs, subtract: subtract});
+        function add_item(el, refs, subtract, source) {
+            items.push({el: el, refs: refs, subtract: subtract, source: source});
             return items.length-1;
         }
 
@@ -767,7 +768,7 @@ var floorplan_model = (function () {
                         if (wall.item!==null) return;
                     }
                     refs = [{room:R.id, boundary:names[S.id]}, {room:S.id, boundary:names[R.id]}];
-                    wall.item = add_item({type: wall.type, orientation: "", width: round(wall.len), height: Math.min(h,room_height(S))}, refs);
+                    wall.item = add_item({type: wall.type, orientation: "", width: round(wall.len), height: Math.min(h,room_height(S))}, refs, undefined, {part:'wall', rooms:[R.id, S.id], wall:wall});
                     shared.push({a:R.id, b:S.id, ax:e.ax, ay:e.ay, lo:pc.lo, hi:pc.hi, item:wall.item, wall:wall});
                 } else {
                     if (S) {
@@ -780,7 +781,7 @@ var floorplan_model = (function () {
                     wall.type = type_or_default(p.ext_type, d.wall_external);
                     wall.orientation = orientation_name(e.nx, e.ny, plan.north);
                     refs = [{room:R.id, boundary:wall.boundary}];
-                    wall.item = add_item({type: wall.type, orientation: wall.orientation, width: round(wall.len), height: h}, refs);
+                    wall.item = add_item({type: wall.type, orientation: wall.orientation, width: round(wall.len), height: h}, refs, undefined, {part:'wall', rooms:[R.id, S ? S.id : null], wall:wall});
                 }
 
                 // Windows and doors on this stretch of wall
@@ -796,7 +797,7 @@ var floorplan_model = (function () {
                         orientation: wall.orientation,
                         width: 1*op.width,
                         height: 1*op.height
-                    }, refs, wall.item);
+                    }, refs, wall.item, {part:'opening', rooms:[R.id, S ? S.id : null], wall:wall, opening:op});
                 });
             });
         });
@@ -823,10 +824,10 @@ var floorplan_model = (function () {
                 covered += a;
                 if (S.heated) {
                     add_item({type: type_or_default(d.floor_intermediate), orientation: "", area: round(a)},
-                        [{room:R.id, boundary:names[S.id]}, {room:S.id, boundary:names[R.id]}]);
+                        [{room:R.id, boundary:names[S.id]}, {room:S.id, boundary:names[R.id]}], undefined, {part:'floor', rooms:[R.id, S.id]});
                 } else {
                     add_item({type: type_or_default(floor.type, d.floor_exposed), orientation: "", area: round(a)},
-                        [{room:R.id, boundary:'unheated'}]);
+                        [{room:R.id, boundary:'unheated'}], undefined, {part:'floor', rooms:[R.id, S.id]});
                 }
             });
             // floor that sits on top of a wall below loses heat into the wall, not to outside
@@ -835,10 +836,10 @@ var floorplan_model = (function () {
             if (rem>0.01) {
                 if (li==0) {
                     add_item({type: type_or_default(floor.type, d.floor_ground), orientation: "", area: round(rem)},
-                        [{room:R.id, boundary: boundary_or(floor.boundary,'ground')}]);
+                        [{room:R.id, boundary: boundary_or(floor.boundary,'ground')}], undefined, {part:'floor', rooms:[R.id, null]});
                 } else {
                     add_item({type: type_or_default(floor.type, d.floor_exposed), orientation: "", area: round(rem)},
-                        [{room:R.id, boundary: boundary_or(floor.boundary,'external')}]);
+                        [{room:R.id, boundary: boundary_or(floor.boundary,'external')}], undefined, {part:'floor', rooms:[R.id, null]});
                 }
             }
 
@@ -851,19 +852,19 @@ var floorplan_model = (function () {
                 // heated rooms above create the shared element from their side
                 if (!S.heated) {
                     add_item({type: type_or_default(ceiling.type, d.floor_intermediate), orientation: "", area: round(a)},
-                        [{room:R.id, boundary:'unheated'}]);
+                        [{room:R.id, boundary:'unheated'}], undefined, {part:'ceiling', rooms:[R.id, S.id]});
                 }
             });
             if (above.length) covered += area_over_walls(R.points, polys(above), bands_by_level[plan.levels[li+1].id]);
             rem = A-covered;
             if (rem>0.01) {
                 add_item({type: type_or_default(ceiling.type, d.roof), orientation: "", area: round(rem)},
-                    [{room:R.id, boundary: boundary_or(ceiling.boundary,'external')}]);
+                    [{room:R.id, boundary: boundary_or(ceiling.boundary,'external')}], undefined, {part:'ceiling', rooms:[R.id, null]});
             }
 
             (R.extra||[]).forEach(function(x) {
                 add_item({type: type_or_default(x.type), orientation: "", area: 1*x.area||0},
-                    [{room:R.id, boundary: boundary_or(x.boundary,'external')}]);
+                    [{room:R.id, boundary: boundary_or(x.boundary,'external')}], undefined, {part:'extra', rooms:[R.id, null]});
             });
         });
 
@@ -907,7 +908,8 @@ var floorplan_model = (function () {
             if (!on_unheated) warnings.push("A "+(op.kind||"window")+" ("+op.id+", "+((level_by_id[op.level] || {}).name || op.level)+" at "+round(op.x,2)+", "+round(op.y,2)+") is not on a wall and is ignored");
         });
 
-        return { config: config, walls: walls, info: info, names: names, warnings: warnings };
+        return { config: config, walls: walls, info: info, names: names, warnings: warnings,
+                 sources: items.map(function(it) { return it.source; }) };       // by element, as in config.elements
     }
 
     // ----------------------------------------------------------------------------------------
