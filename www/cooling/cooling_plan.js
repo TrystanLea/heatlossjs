@@ -12,9 +12,10 @@
 //   house:   { horizon, reveal, frame, people_home, open, measures, build: { wall, roof, floor, inside, upper }, insulation, ventilation_rate, bedroom_doors }
 //   rooms:   { room id: { use, people, gains, cooled, setpoint, limit, roof: { tilt, azimuth } } }
 //   windows: { opening id: { g, panes, glass, frame, opening, open, shading, measures } }
+//            rooflights are extra areas under a room, with the id "room id/place in the list": also { width, height, count, tilt, azimuth }
 //            opening: "fixed" or { kind, width, height, z }. open: names from OPEN, or rules as in cooling_model.js
 //   doors:   { opening id: { kind: "door", "open" or "shut", open: [from, to] } }, between rooms
-//   types:   { element type: { build: "light", "medium" or "heavy", insulation, layers, g, panes } }
+//   types:   { element type: { build: "light", "medium" or "heavy", insulation, layers, g, panes, rooflight: true } }
 //            insulation: one of INSULATION, as dense ones store heat too
 //   stairs:  [{ a, b, area }], by room id
 // Settings of a window or room are used over those of its type, and those over the house's.
@@ -152,7 +153,7 @@ var cooling_plan = (function() {
         if (en && house.ventilation_rate===1 && list.some(function(r) { return r.supply || r.extract; })) assume("Mechanical ventilation", "runs at the flows entered for heating design");
 
         // ---- elements
-        var rooflights = {}, elements = [], made_of = [], extras = [], windows = [], links = [], envelope = {}, plain = {};
+        var extra_at = {}, elements = [], made_of = [], extras = [], windows = [], links = [], envelope = {}, plain = {};
         function build_of(type, kind) {
             var s = set.types[type] || {};
             if (!s.insulation && !(c.house || {}).insulation && (kind==="wall" || kind==="roof")) assume("Insulation between timbers or in cavities", house.insulation, type);
@@ -241,6 +242,28 @@ var cooling_plan = (function() {
             }
             windows.push(out);
         }
+        // Rooflights, entered as an extra area under a room. They are taken as panes of about 0.9 m2, that slope as the roof does
+        function rooflight_of(x) {
+            var s = set.windows[x.id] || {}, t = set.types[x.type] || {}, U = U_of(x.type), where = name(x.room)+", "+x.type+" ("+x.id+")", roof = (set.rooms[x.room] || {}).roof || {};
+            var count = s.count || (s.width>0 && s.height>0 ? x.area/s.width/s.height : Math.max(1, Math.round(x.area/0.9))), side = Math.sqrt(x.area/count);
+            var W = s.width || side, H = s.height || side, frame = first(s.frame, house.frame), panes = first(s.panes, t.panes, U>=4 ? 1 : U>=1.3 ? 2 : 3), glass = GLASS[panes];
+            var tilt = first(s.tilt, roof.tilt), azimuth = first(s.azimuth, roof.azimuth);
+            if (!(s.width>0 && s.height>0)) assume("Rooflights", Math.round(count)+" of "+W.toFixed(2)+" x "+H.toFixed(2)+" m", where);
+            if (tilt===undefined) assume("Slope of rooflights", "flat", where);
+            else if (tilt>0 && azimuth===undefined) throw new Error("The rooflight "+x.id+" slopes, so it needs the direction it faces (azimuth)");
+            if (first(s.panes, t.panes, s.g, t.g)===undefined) assume("Glass, from the U-value", panes+" pane"+(panes>1 ? "s" : "")+", g "+glass.g, where);
+            if (s.glass===undefined && s.frame===undefined) assume("Frame", Math.round(frame*1000)+" mm round the glass", where);
+            var out = { id: x.id, room: x.room, azimuth: azimuth || 0, tilt: tilt || 0, width: W, height: H, area: x.area, u: U, g: first(s.g, t.g, glass.g),
+                        glass: first(s.glass, count*Math.max(0, W-2*frame)*Math.max(0, H-2*frame)), measures: s.measures || [],
+                        shading: s.shading && s.shading.sun ? s.shading : Object.assign({ horizon: first(c.site.horizon, house.horizon) }, s.shading) };
+            if (glass.by_angle) out.glazing = { by_angle: glass.by_angle };
+            if (s.opening && s.opening!=="fixed") {
+                if (!Array.isArray(s.opening.rules)) throw new Error("The rooflight "+x.id+" opens, so it needs rules for when");
+                out.opening = s.opening;
+            } else if (s.opening===undefined) assume("Rooflights opened", "never", where);
+            if (!s.measures) assume("Blinds on rooflights", "none", where);
+            windows.push(out);
+        }
         function door_between(op, from, to, type) {
             var s = set.doors[op.id] || {}, open = s.kind ? s.kind==="open" : /open|arch/i.test(type), private_ = [from, to].some(function(id) { return uses[id]==="bedroom" || uses[id]==="bathroom"; });
             var l = { a: from, b: to, kind: open ? "open" : "door", width: 1*op.width, height: 1*op.height };
@@ -276,18 +299,20 @@ var cooling_plan = (function() {
                     add("roof", from, far(boundary, "roof", name(from)), A, el.type, slope && slope.azimuth, slope && slope.tilt);
                     if (!slope && boundary==="external") assume("Roofs", "flat", name(from));
                 }
-            } else if (boundary!=="neighbour" && A>0) extras.push({ room: from, type: el.type, area: A, ground: boundary==="ground" });
+            } else {
+                var nth = extra_at[from] = (extra_at[from]===undefined ? -1 : extra_at[from])+1;
+                if (boundary!=="neighbour" && A>0) extras.push({ id: from+"/"+nth, room: from, type: el.type, area: A, ground: boundary==="ground", outside: boundary==="external" });
+            }
         });
         // Extra areas under a room: of a wall, roof or floor that the room also has drawn, they are more of the same and
         // face the same ways. Anything else, such as thermal bridges, loses heat but stores none and has no sun on it
         extras.forEach(function(x) {
+            if (x.outside && ((set.types[x.type] || {}).rooflight || /roof.?light|roof.?window|sky.?light|velux|lantern/i.test(x.type))) { rooflight_of(x); return; }
             var same = elements.filter(function(e, i) { return e.a===x.room && made_of[i]===x.type && (e.b==="ground")===x.ground && (e.b==="air" || e.b==="below" || e.b==="ground"); });
             var drawn = same.reduce(function(s, e) { return s+e.area; }, 0);
             if (drawn>0) same.forEach(function(e) { e.area *= 1+x.area/drawn; });
             else { rooms[x.room][x.ground ? "ground_bridges" : "bridges"] += x.area*U_of(x.type); plain[x.type] = true; }
-            if (/roof.?light|roof.?window|sky.?light|velux/i.test(x.type)) rooflights[name(x.room)] = (rooflights[name(x.room)] || 0)+x.area;
         });
-        for (i in rooflights) notes.push("TOO LOW: the sun through "+rooflights[i].toFixed(1)+" m² of rooflights in "+i+" is left out, as sloping glass is not modelled yet. Temperatures and cooling there will be higher than shown");
         if (Object.keys(plain).length) notes.push("Heat loss with no storage or sun, as it has no direction: "+Object.keys(plain).join(", ")+" added under rooms");
 
         // ---- unheated rooms, left to float: the sides that heated rooms do not share

@@ -2,7 +2,7 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stages 1 and 2 are done: the model, and reading it from a floor plan with real weather. No page uses them yet. Next: rooflights, then stage 3.
+**Status, 19 December 2026:** stages 1 and 2 are done: the model, and reading it from a floor plan with real weather, rooflights included. No page uses them yet. Next: stage 3.
 
 To try it: `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
 
@@ -43,7 +43,9 @@ To try it: `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022
 - **Wrong input stops the run** with a message. Doubtful input, such as ventilation that does not balance, comes back in `notes`.
 - **Set by the caller, with no default:** ground temperature (`site.ground`) if a floor is on the ground, and the flows of air from room to room (`ventilation.transfers`).
 
-Not there yet: rooflights (windows are taken as vertical), and windows that open in step with the room's temperature (for TM59, stage 5).
+- **Rooflights** are windows with a `tilt`: 90 is upright and the default, 0 is flat.
+
+Not there yet: windows that open in step with the room's temperature (for TM59, stage 5).
 
 ## What to port
 
@@ -82,7 +84,7 @@ HeatLossJS already has room shapes and heights, window places and sizes, wall di
 - **Keep exact angles.** `orientation_name` rounds to eight directions. The model needs the bearing from the wall's normal and `plan.north`.
 - **Some "elements" are not walls.** Plans may give open-plan openings and inside doors a high U-value (15 or 35 W/m²K) to stand in for air movement. These must become `links`, or the air is counted twice.
 - **`extra` items** have an area and a boundary but no direction, and are also used for thermal bridges, where the area is really W/K. Where the type is one the room also has drawn, they are more of the same wall, roof or floor, and are spread over it. Anything else has no storage or sun, and is listed to the user.
-- **Rooflights** are often entered as `extra` areas. The model has no sloping glass yet, so their sun is left out and the user is warned that results are too low.
+- **Rooflights** are often entered as `extra` areas. Those to the outside whose type is named as one (rooflight, roof window, skylight, Velux, lantern), or is marked `rooflight` in `plan.cooling.types`, are read as windows. Their id is `room id/place in the list`. If not entered, they are panes of about 0.9 m² at the slope of the room's roof, or flat, never opened and without blinds. All of this is listed as assumed.
 - **Plans can have boundaries of their own**, such as "outside -2" for a sheltered side or "ground 5". What each stands for is guessed from its name and temperature, and listed.
 - **Unheated rooms** have no elements in the generated calculation. Take them from the plan, as rooms that float.
 - **Most plans have no inside doors drawn.** Rooms with no way in are joined to the rest by an assumed door.

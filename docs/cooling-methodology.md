@@ -71,7 +71,7 @@ In the test house, these simple inputs gave a share of direct sun within about 0
 ### Air
 
 - **Open windows, one side:** de Gids and Phaff's formula [4], from wind speed, temperature difference and opening height.
-- **Through the house:** the pressures of all rooms are solved together, so that as much air comes in as goes out. Wind pressures follow Swami and Chandra [5]. The weather file's wind is cut to 40% for shelter.
+- **Through the house:** the pressures of all rooms are solved together, so that as much air comes in as goes out. Wind pressures follow Swami and Chandra [5]. The weather file's wind is cut to 40% for shelter. An open rooflight sloped less than 60° has a fixed suction, −0.4 of the wind's pressure. **That figure is a typical value with no source yet; find one before release.**
 - **Between rooms:** warm air leaves through the top of an open doorway and cool air returns below. Shut doors pass only leakage. Warm air rises up the stairs.
 - **Ventilation unit:** balanced flows for each room, with heat recovery that is bypassed when it would warm the house.
 - **Infiltration:** a steady rate from the air test.
@@ -187,13 +187,14 @@ Run them with `node tools/ashrae140/run.js`. The test building, climate, gains a
 
 **What is still wrong.** Very well insulated cases keep 38–56 W too much heat on average over the year. Their yearly cooling is 2–3% above the programs' average, and 10% in case 980. The cause is not known. The method will therefore tend to overstate yearly cooling slightly in very well insulated homes.
 
-**What these tests do not cover:** windows opened by people, air through the house, movable shades, shading by surroundings, limited cooling units, and humidity.
+**What these tests do not cover:** rooflights, windows opened by people, air through the house, movable shades, shading by surroundings, limited cooling units, and humidity.
 
 ### Other checks
 
 | Check | Result |
 |---|---|
 | Sun on unshaded walls, against PVGIS | Within 5% a year on east, south and west; about 15% high on north. Same source data, so this tests the geometry only |
+| Sun on sloped glass, against PVGIS | Within 2.5% a year at five slopes and directions; the worst was 20° facing north |
 | Airflow between openings, against textbook wind and stack cases | Exact |
 | Test house yearly heating, against PHPP | 2–6% lower |
 | Test house cooling held at 23 °C, against PHPP | Within 18%, over five summers |

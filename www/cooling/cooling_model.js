@@ -30,8 +30,8 @@
 //       "neighbour" for a party wall, floor or ceiling, with a home at the same temperature beyond it
 //       tilt: 90 for a wall, 0 for a flat roof
 //       layers from a to b: thickness, W/mK, kJ/m3K
-//   windows: [{ id, room, azimuth, area, glass, u, g, width, height, wall_ratio, glazing, opening, shading, measures }]
-//       area: whole window, glass: of it, glass. wall_ratio: length of its wall over that of the walls next to it
+//   windows: [{ id, room, azimuth, tilt, area, glass, u, g, width, height, wall_ratio, glazing, opening, shading, measures }]
+//       tilt: 90 if left out, less for a rooflight and 0 for a flat one. area: whole window, glass: of it, glass. wall_ratio: length of its wall over that of the walls next to it
 //       opening: { kind: "hinged" or "slide", width, height, z, rules: [...] }, z: its middle above the room's floor
 //       rules: [{ width, above, shut_below, hours, outdoor_above, daily_mean_above, even_if_warmer, any_weather }]
 //           the first that fits the hour and weather is used: open by width once the room is above a temperature
@@ -51,6 +51,7 @@ var cooling_model = (function() {
     var GRAVITY = 9.81, DISCHARGE = 0.6;
     var RADIANT = 5.13;                                     // W/m2K, surface to surface. The rest of its film goes to the air
     var OUTSIDE = 0.04, GLASS_EMITS = 0.84, WALL_EMITS = 0.9;
+    var ROOF_SUCTION = -0.4;                                // wind pressure at an open rooflight, over the wind's own: a typical value for low slopes
     var SHUT_DOOR = { area: 0.006, flow: 0.003 };           // m2 and m3/s round its edges
     var FILMS = { "wall": [0.13, OUTSIDE], "roof": [0.1, OUTSIDE], "floor": [0.17, 0], "inside wall": [0.13, 0.13], "upper floor": [0.1, 0.17] };
     var GLASS_OUT = 0.86;                                   // of the g-value, for sun going back out through the glass
@@ -147,6 +148,13 @@ var cooling_model = (function() {
         return [Math.min(1, Math.max(0, q[1] + q[2]*bright + q[3]*z)), q[4] + q[5]*bright + q[6]*z];
     }
 
+    // Directions as a window sees them: to its right, straight out of it, and up its own slope
+    function seen_from(win) {
+        var E = Math.sin(rad(win.azimuth)), N = Math.cos(rad(win.azimuth)), tilt = win.tilt===undefined ? 90 : win.tilt;
+        var S = tilt===90 ? 1 : Math.sin(rad(tilt)), C = tilt===90 ? 0 : Math.cos(rad(tilt));
+        return function(d) { var ahead = d[0]*E + d[1]*N; return [d[0]*N - d[1]*E, S*ahead + C*d[2], S*d[2] - C*ahead]; };
+    }
+
     // Light on a window past what surrounds it. Left, right and above are as seen looking out of it:
     //   reveal:   depth the glass is set back from the wall's face
     //   overhang: { depth, above, left, right }, how far it is above the window and reaches past its sides
@@ -197,14 +205,17 @@ var cooling_model = (function() {
             return Math.sin(rad(Array.isArray(h) ? h[Math.round(((bearing%360)+360)%360/360*h.length)%h.length] : h));
         }
 
-        // equal steps round, and in the sine of the height, over the half sphere the window faces
+        // equal steps round, and in the sine of the height, over the part of the sphere the window faces
+        var view = seen_from(win), E = Math.sin(rad(win.azimuth)), F = Math.cos(rad(win.azimuth));
+        function towards(A, across, up) { var e = Math.sin(A)*across, f = Math.cos(A)*across; return view([f*E + e*F, f*F - e*E, up]); }     // A: round from straight ahead
         var ROUND = 36, UP = 24, all = 0, sky = 0, ground = 0, cold = 0, band = 0, edge = 0;
-        for (var a=0; a<ROUND; a++) {
+        for (var a=0; a<2*ROUND; a++) {
             var A = (a+0.5)/ROUND*Math.PI - Math.PI/2, blocked_to = horizon(win.azimuth + A*180/Math.PI);
             for (var h=0; h<2*UP; h++) {
-                var z = (h+0.5)/UP - 1, f = Math.sqrt(1-z*z), share = f*Math.cos(A)/points.length;
+                var z = (h+0.5)/UP - 1, d = towards(A, Math.sqrt(1-z*z), z), share = d[1]/points.length;
+                if (share<=0) continue;
                 points.forEach(function(p) {
-                    var l = past(p, [f*Math.sin(A), f*Math.cos(A), z]);
+                    var l = past(p, d);
                     all += share;
                     if (l<0) ground += share*options.surroundings/2;        // in half the light, on average
                     else if (z<blocked_to) ground += share*l*site.ground_reflectance;
@@ -214,20 +225,19 @@ var cooling_model = (function() {
         }
         for (a=0; a<2*ROUND; a++) for (h=0; h<4; h++) {
             A = (a+0.5)/ROUND/2*Math.PI - Math.PI/2;
-            var up = rad((h+0.5)/4*HORIZON_BAND), part = Math.cos(A)/points.length;
+            var up = rad((h+0.5)/4*HORIZON_BAND), part = Math.cos(A)/points.length, low = towards(A, Math.cos(up), Math.sin(up));
             points.forEach(function(p) {
-                var l = Math.sin(up)<horizon(win.azimuth + A*180/Math.PI) ? 0 : past(p, [Math.cos(up)*Math.sin(A), Math.cos(up)*Math.cos(A), Math.sin(up)]);
+                var l = Math.sin(up)<horizon(win.azimuth + A*180/Math.PI) || low[1]<=0 ? 0 : past(p, low);
                 band += part; edge += part*Math.max(0, l);
             });
         }
-        var E = Math.sin(rad(win.azimuth)), F = Math.cos(rad(win.azimuth));
         var sun = Float32Array.from(path, function(s) {
-            var d = s.d, out = d[0]*E + d[1]*F, right = d[0]*F - d[1]*E;
-            if (d[2]<=0.01 || out<=0.01 || d[2]<horizon(Math.atan2(d[0], d[1])*180/Math.PI)) return 0;
-            return any ? sum(points, function(p) { return Math.max(0, past(p, [right, out, d[2]])); })/points.length : 1;
+            var d = s.d, v = view(d);
+            if (d[2]<=0.01 || v[1]<=0.01 || d[2]<horizon(Math.atan2(d[0], d[1])*180/Math.PI)) return 0;
+            return any ? sum(points, function(p) { return Math.max(0, past(p, v)); })/points.length : 1;
         });
         function monthly(x) { return new Array(12).fill(x/all); }
-        return { sun: sun, sky: monthly(sky), ground: monthly(ground), cold: monthly(cold), edge: new Array(12).fill(edge/band) };
+        return { sun: sun, sky: monthly(sky), ground: monthly(ground), cold: monthly(cold), edge: new Array(12).fill(edge/band*(win.tilt===undefined ? 1 : Math.sin(rad(win.tilt)))) };
     }
 
     // Reads an hourly list part way through an hour
@@ -245,8 +255,8 @@ var cooling_model = (function() {
         var read_at = weather.sun_read_at===undefined ? 0.5 : weather.sun_read_at;
         var w = { n: n, T: new Float32Array(n), sky: new Float32Array(n), wind: new Float32Array(n), from: new Float32Array(n), sun: {}, chill: {}, slopes: {} };
         var list = Object.keys(views).map(function(key) {
-            var v = views[key], A = rad(v.win.azimuth);
-            return { key: key, g: v.win.g, shading: v.shading, E: Math.sin(A), N: Math.cos(A), glazing: merged(glazing, v.win.glazing),
+            var v = views[key];
+            return { key: key, g: v.win.g, shading: v.shading, view: seen_from(v.win), glazing: merged(glazing, v.win.glazing),
                      sun: w.sun[key] = new Float32Array(n), chill: w.chill[key] = new Float32Array(n) };
         });
         function by_angle(c, G) { var x = 10*Math.max(0, Math.min(1, c)), i = Math.min(9, Math.floor(x)); return G[i] + (G[i+1]-G[i])*(x-i); }
@@ -270,7 +280,7 @@ var cooling_model = (function() {
             var level = diffuse + beam*Math.max(0, up), split = brightness(diffuse, beam, up);
             var soft = diffuse*(1-split[0]), direct = beam + diffuse*split[0]/Math.max(0.087, up), glow = diffuse*split[1];
             list.forEach(function(v) {
-                var c = d[0]*v.E + d[1]*v.N, q = v.shading, G = v.glazing;
+                var c = v.view(d)[1], q = v.shading, G = v.glazing;
                 var square = c>0.01 ? direct*c*by_angle(c, G.by_angle)*q.sun[half] : 0;
                 v.sun[i] = v.g*G.dirt*(square + Math.max(0, G.diffuse*(soft*q.sky[month] + glow*q.edge[month] + level*q.ground[month])));
             });
@@ -408,6 +418,7 @@ var cooling_model = (function() {
         (input.windows || []).forEach(function(w) {
             unique(seen, w.id, "Window"); room(w.room, "Window "+w.id);
             ["azimuth", "area", "glass", "u", "g"].forEach(function(k) { number(w[k], "Window "+w.id+" "+k); });
+            if (w.tilt!==undefined && !(w.tilt>=0 && w.tilt<=90)) fail("Window "+w.id+" tilt must be from 0, flat, to 90, upright");
             if (w.opening) ["width", "height", "z"].forEach(function(k) { number(w.opening[k], "Window "+w.id+" opening "+k); });
             (w.measures || []).forEach(function(m) {
                 if (m.kind==="shade") number(m.share, "Window "+w.id+" shade's share");
@@ -488,7 +499,7 @@ var cooling_model = (function() {
                          sun: w.sun[view] || null, chill: w.chill[view] || null };
             });
             // pressure for each degree the wind can come from
-            for (var a=0, pressure = new Float32Array(360); a<360; a++) pressure[a] = wind_pressure(a-win.azimuth, win.wall_ratio || 1);
+            for (var a=0, pressure = new Float32Array(360); a<360; a++) pressure[a] = win.tilt<60 ? ROOF_SUCTION : wind_pressure(a-win.azimuth, win.wall_ratio || 1);
             return { id: win.id, i: ix[win.room], UA: win.area*win.u, area: win.area, glass: win.glass, g: win.g, measures: measures, opening: win.opening, pressure: pressure,
                      sun: w.sun[win.id+"|"], chill: w.chill[win.id+"|"], gap: 0 };
         });
