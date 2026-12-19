@@ -124,7 +124,7 @@ Hourly temperature, dew point, cloud, wind speed and direction, and direct and d
 
 - **Source:** HeatLossJS reads real years from Open-Meteo, or a file the user supplies. The evidence here used PVGIS. The two give room peaks within 0.1 °C and peak loads within 4% for one place and year.
 - **Real years:** the prototype uses the four hottest summers of 2005–2023 and one ordinary one, with a fixed number of degrees added for a warmer climate. Gridded weather smooths the hottest hours, so peaks may be understated.
-- **Design years:** CIBSE's files are licensed, so users supply their own **[planned]**. TM59 2017 uses the DSY1 file for the 2020s, high emissions, 50th percentile. TM59 2026 uses one for the 2050s.
+- **Design years:** CIBSE's files are licensed, so users open their own, as EPW files. TM59 2017 uses the DSY1 file for the 2020s, high emissions, 50th percentile. TM59 2026 uses one for the 2050s.
 
 ## Standards
 
@@ -132,7 +132,7 @@ These notes paraphrase the documents. CIBSE's are copyright: get them from CIBSE
 
 ### Approved Document O
 
-Overheating in **new** homes, in separate versions for England [6] and Wales [7]. Both put passive measures first and allow mechanical cooling only where those cannot remove enough heat. **A cooling design should therefore show the passive case first.** HeatLossJS will always report the result with no active cooling beside the one with it.
+Overheating in **new** homes, in separate versions for England [6] and Wales [7]. Both put passive measures first and allow mechanical cooling only where those cannot remove enough heat. **A cooling design should therefore show the passive case first.** HeatLossJS always reports the result with no active cooling beside the one with it.
 
 | | England (2021) | Wales (2022) |
 |---|---|---|
@@ -141,7 +141,9 @@ Overheating in **new** homes, in separate versions for England [6] and Wales [7]
 | Internal blinds, trees, loose canvases | Not counted | Not counted |
 | Usability | Noise, security, pollution, falls, reach of handles | The same subjects, with its own limits |
 
-Planned checks: glass and opening areas against both versions, opening areas reduced for the angle a window can reach, and reminders for what cannot be calculated (noise, security, guarding).
+**What HeatLossJS works out:** glass and opening areas against both versions. The area that counts for a hinged window is its equivalent area at the angle it can reach (England, Appendix D; at most 60° in Wales). Unless entered, that angle is where the handle of a window opening outwards is 650 mm from the inside face of the wall. Noise, security, pollution, guarding and entrapment cannot be calculated and are listed as reminders.
+
+Floor areas are those of the rooms drawn, without inside walls, so they are slightly smaller than the gross internal area the documents ask for. In the test house that was 4%.
 
 ### TM59 (2017), with TM52's comfort limit
 
@@ -162,7 +164,9 @@ Best practice, not yet what Document O calls for [10]. Main differences:
 
 ### What a TM59 result from HeatLossJS will mean
 
-An indication. A formal assessment also needs the right CIBSE weather file, a competent assessor, and software that meets CIBSE AM11. We have not tested against AM11: ASHRAE 140 is a different test. **A pass is also not evidence that the model is accurate**, because the same model produces it.
+An indication. People, appliances, lights and window opening are those of the edition named, and not the household's. Inside blinds are left out, and the 2026 edition is also shown with them. Sails put up by hand are left out for Document O. Trees are left out only if the user enters the surroundings without them.
+
+**Results near a limit can fall either side of it.** TM59's windows follow the room so closely that counts can shift by an hour or so for no real reason, and a different weather file will move them far more. A formal assessment also needs the right CIBSE weather file, a competent assessor, and software that meets CIBSE AM11. We have not tested against AM11: ASHRAE 140 is a different test. **A pass is also not evidence that the model is accurate**, because the same model produces it.
 
 ## Evidence
 

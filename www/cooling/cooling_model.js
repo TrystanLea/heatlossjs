@@ -35,6 +35,8 @@
 //       opening: { kind: "hinged" or "slide", width, height, z, rules: [...] }, z: its middle above the room's floor
 //       rules: [{ width, above, shut_below, hours, outdoor_above, daily_mean_above, even_if_warmer, any_weather }]
 //           the first that fits the hour and weather is used: open by width once the room is above a temperature
+//           full: opens in step with the room instead, from shut at `above` to its width at `full`
+//           if_warm_at: [hour, temperature], open all through `hours` if the room was warmer than that at that hour, else shut
 //       shading: see shading_from_shape(), or figures from a 3D model { sun, sky, edge, ground, cold }
 //       measures: [{ kind: "shade", share, when }, { kind: "canopy", shading, when }]
 //           share: of the sun's heat let through. when: { months, reaches, running, hours }, left out for always
@@ -512,7 +514,7 @@ var cooling_model = (function() {
             // pressure for each degree the wind can come from
             for (var a=0, pressure = new Float32Array(360); a<360; a++) pressure[a] = win.tilt<60 ? ROOF_SUCTION : wind_pressure(a-win.azimuth, win.wall_ratio || 1);
             return { id: win.id, i: ix[win.room], UA: win.area*win.u, area: win.area, glass: win.glass, g: win.g, measures: measures, opening: win.opening, pressure: pressure,
-                     sun: w.sun[win.id+"|"], chill: w.chill[win.id+"|"], gap: 0 };
+                     sun: w.sun[win.id+"|"], chill: w.chill[win.id+"|"], gap: 0, was_warm: [] };
         });
         var rooms = input.rooms.map(function(q, r) {
             var mine = windows.filter(function(x) { return x.i===r; }), faces = [];
@@ -645,8 +647,12 @@ var cooling_model = (function() {
                 var s = win.opening;
                 if (!s) return;
                 var rule = rule_for(win, h, To), felt = T[win.i];
+                (s.rules || []).forEach(function(q, n) { if (q.if_warm_at && h>=q.if_warm_at[0] && h<q.if_warm_at[0]+1/STEPS) win.was_warm[n] = felt>q.if_warm_at[1]; });
                 var shut_below = rule && (rule.shut_below===undefined ? rule.above-1.5 : rule.shut_below);
-                if (!rule || felt<shut_below || !rule.even_if_warmer && To>felt-0.3 && To>20) win.gap = 0;
+                if (!rule || !rule.even_if_warmer && To>felt-0.3 && To>20) win.gap = 0;
+                else if (rule.if_warm_at) win.gap = win.was_warm[s.rules.indexOf(rule)] ? rule.width : 0;
+                else if (rule.full!==undefined) win.gap = rule.width*max(0, min(1, (felt-rule.above)/(rule.full-rule.above)));
+                else if (felt<shut_below) win.gap = 0;
                 else if (felt>rule.above || win.gap) win.gap = rule.width;
                 if (!win.gap) return;
                 var area = s.kind==="slide" ? min(win.gap, s.width)*s.height : min(s.width*s.height, win.gap*(s.width+s.height));

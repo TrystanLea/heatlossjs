@@ -1,7 +1,8 @@
 // =========================================
 // From a floor plan to the input of cooling_model.js
 // =========================================
-// read(plan, weather): { input, design, names, uses, types, assumed, notes }. plan: from plan_file.read(), and not changed
+// read(plan, weather): { input, design, names, uses, types, leaks, assumed, notes }. plan: from plan_file.read(), and not changed
+//   leaks:   { room id: air changes an hour from the air test }, part of its infiltration
 //   input:   for cooling_model.run(), with cooling that has no limit, to find the loads
 //   design:  { units: [{ room, setpoint, coils: W/K, limit: W, from: "entered", "fan coils" or null }], system, cooling }
 //            cooling: to put in input.cooling to check the units on the plan. Rooms with no unit are left without
@@ -17,11 +18,13 @@
 //   rooms:   { room id: { use, people, gains, cooled, setpoint, limit, roof: { tilt, azimuth } } }
 //   windows: { opening id: { g, panes, glass, frame, opening, open, shading, measures } }
 //            rooflights are extra areas under a room, with the id "room id/place in the list": also { width, height, count, tilt, azimuth }
-//            opening: "fixed" or { kind, width, height, z }. open: names from OPEN, or rules as in cooling_model.js
+//            opening: "fixed" or { kind, width, height, z, hung: "side" or "top", angle }, angle: the most it opens, for the checks
+//            a shade in measures can say inside: true or false, and a canopy loose: true if it is taken down by hand. open: names from OPEN, or rules as in cooling_model.js
 //   doors:   { opening id: { kind: "door", "open" or "shut", open: [from, to] } }, between rooms
 //   types:   { element type: { build: "light", "medium" or "heavy", insulation, layers, g, panes, rooflight: true } }
 //            insulation: one of INSULATION, as dense ones store heat too
 //   stairs:  [{ a, b, area }], by room id
+//   checks:  see cooling_checks.js
 //   system:  { flow, back, pump, hot_water: [from, to], margin, basis }, water in C, pump: most cooling it gives in W
 //            a room's limit, in W, is used over that of its fan coils. margin and basis are for the page
 // Settings of a window or room are used over those of its type, and those over the house's.
@@ -88,6 +91,9 @@ var cooling_plan = (function() {
         if (/util|plant|laundry/.test(n)) return "utility";
         return "other";
     }
+
+    // Shades saved before they said which side of the glass they are on are told by how much sun they let through
+    function is_inside(m) { return m.kind==="shade" && (m.inside!==undefined ? m.inside : m.share>0.45); }
 
     function between(h, a, z) { return a<z ? h>=a && h<z : h>=a || h<z; }
 
@@ -238,7 +244,7 @@ var cooling_plan = (function() {
                         rules.push(rule);
                     });
                 });
-                out.opening = { kind: opening.kind, width: opening.width, height: opening.height, z: opening.z, rules: rules };
+                out.opening = { kind: opening.kind, width: opening.width, height: opening.height, z: opening.z, rules: rules, hung: opening.hung, angle: opening.angle, wall: w.thick || 0.3 };
                 if (!s.open && !(c.house || {}).open) assume("Windows opened", "100 mm when the room is warm, sliding doors kept shut", where);
             }
             var reveal = first(house.reveal, Math.min(0.25, (w.thick || 0.3)/2));
@@ -401,6 +407,8 @@ var cooling_plan = (function() {
             all.forEach(function(r) { r.infiltration += -surplus*3.6/volume; });
             notes.push("More air is extracted than supplied: "+(-surplus).toFixed(0)+" l/s is taken to come in from outside, spread over the rooms");
         }
+        var leaks = {};
+        if (en && q50>0) all.forEach(function(r) { leaks[r.id] = q50*(envelope[r.id] || 0)*WIND_EXPOSURE/r.volume; });
         var transfers = transfer_air(all, links, surplus/volume);
 
         // ---- cooling, and what is under the floor
@@ -429,7 +437,7 @@ var cooling_plan = (function() {
             design: { units: design, system: Object.assign({ water: water }, system),
                       cooling: Object.assign({ units: design.filter(function(u) { return u.limit>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, limit: u.limit }; }) },
                                              c.cooling, { pump: system.pump>0 ? 1*system.pump : null, blocked_hours: system.hot_water }) },
-            names: a.names, uses: uses, types: types, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
+            names: a.names, uses: uses, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
     }
 
@@ -457,7 +465,7 @@ var cooling_plan = (function() {
         }).filter(function(t) { return t.flow>0.01; });
     }
 
-    return { read: read, guess_use: guess_use, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
+    return { read: read, guess_use: guess_use, is_inside: is_inside, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
 })();
 
 if (typeof module!=="undefined" && module.exports) module.exports = cooling_plan;

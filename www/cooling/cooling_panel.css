@@ -31,3 +31,11 @@
 .cp-units input.cp-short { border-color: var(--short); }
 .cp-units .cp-hot { color: var(--short); }
 .cp-coil { padding: 0; font-size: 12px; }
+
+.cp-check td { vertical-align: top; }
+.cp-in, .cp-out { white-space: nowrap; font-weight: 600; font-size: 12px; }
+.cp-in { color: #2b7a3d; }
+.cp-out { color: var(--short); }
+.cp-case { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 14px 0 4px; font-size: 13px; }
+.cp-check th, .cp-check th.num { white-space: normal; vertical-align: bottom; }
+.cp-check th.num { width: 25%; }

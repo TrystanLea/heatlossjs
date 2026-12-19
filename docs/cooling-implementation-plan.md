@@ -2,9 +2,9 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stages 1 to 4 are done: the model, reading it from a floor plan with real weather, a Cooling tab in the floor plan builder, and sizing of fan coils and heat pump. Next: stage 5.
+**Status, 19 December 2026:** stages 1 to 5 are done: the model, reading it from a floor plan with real weather, a Cooling tab in the floor plan builder, sizing of fan coils and heat pump, and TM59 and Document O checks. Next: stage 6.
 
-To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
+To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25 --checks wales`
 
 ## Rules
 
@@ -21,7 +21,7 @@ To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_rep
 | `www/cooling/cooling_model.js` | Sun, storage, airflow, heat balance, loads | Nothing |
 | `www/cooling/cooling_plan.js` | Turns a floor plan into the model's input | `floorplan_model` |
 | `www/cooling/cooling_weather.js` | Fetches, reads and checks weather | Nothing |
-| `www/cooling/cooling_checks.js` | TM59 scenarios and tests, Document O areas | The model's output |
+| `www/cooling/cooling_checks.js` | TM59 scenarios and tests, Document O areas | `cooling_plan`, and the model's output |
 | `www/cooling/cooling_worker.js` | Runs the model away from the page | `cooling_model` |
 | `www/cooling/cooling_panel.js`, `.css` | The Cooling tab | All of the above |
 | `tools/ashrae140/` | Standard test cases. Downloads its weather and reference figures, which have their own licence and are not committed | `cooling_model` |
@@ -45,7 +45,7 @@ To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_rep
 
 - **Rooflights** are windows with a `tilt`: 90 is upright and the default, 0 is flat.
 
-Not there yet: windows that open in step with the room's temperature (for TM59, stage 5).
+- **Two kinds of window rule are there for TM59:** `full` opens a window in step with the room's temperature. `if_warm_at` keeps it open through the hours of the rule if the room was warm at a set hour.
 
 ## What to port
 
@@ -207,6 +207,38 @@ TM59 2017 and 2026, and the Document O sums for England and Wales, each labelled
 
 - **Done when:** results for the test house match the prototype's, using the same input.
 - **And:** each rule in the code names the clause it comes from, checked against the document.
+
+**Done, 19 December 2026.** The test house was run in 2017, 2018 and 2022, five ways each: Wales, England, Wales with bedroom windows shut at night, and the 2026 edition with and without cooling.
+
+| Check | Result |
+|---|---|
+| Counts of hours and nights over each limit, against the prototype | All the same but one, which differs by one hour (23, not 22) |
+| Rooms within or over their limits | All the same |
+| Hourly temperatures | Within 0.42 °C, not the 0.01 °C of stage 1. See below |
+| Equivalent areas, against all 495 values in England's Tables D1 to D9 | Within 0.02 m² |
+| The tab, against the same run in Node | The same |
+| ASHRAE 140, and the runs saved in stages 1 and 4 | Unchanged |
+
+- **Temperatures cannot match more closely.** TM59's windows react to the room at each step, so tiny differences grow. Warming the weather by 0.0000001 °C moves this model's own hours by 0.2 to 0.45 °C, and by up to 6 °C on a night when the 11pm rule falls the other way. Counts move by an hour or so. Opening windows more gradually was tried: it did not cure this, and changed no verdict.
+- **Set to the prototype's way for that comparison**, and different in HeatLossJS on purpose:
+  - Hours of the 2017 edition are GMT, as the note to its Table 2 says. The prototype used clock time. This matters most: up to 20 more hours over the limit in a bedroom, though in the years looked at only the study's verdict changed.
+  - England's rule for nights applies to every upstairs window, as paragraph 2.6b is worded, and not only to bedrooms.
+  - A cooled room's windows are shut while it is warmer outdoors (2026, 2.3 and 3.5).
+  - The reach of a window's handle, and how much of its opening counts, are worked out from its own size.
+  - Heat from a hot water store is counted only in a utility room.
+- **Not tested against any approved TM59 software.**
+
+How it works:
+
+- **Settings are in `plan.cooling.checks`**, described at the top of `cooling_checks.js`.
+- **Areas are shown at once. TM59 runs only when asked**, two to five runs at a time in a worker of its own, and only once build-up and surroundings are set.
+- **Shades now say which side of the glass they are on** (`inside`), and canopies whether they are put up by hand (`loose`), as the documents treat them differently. Older files without this are told by how much sun a shade lets through.
+- **The wording is "within limits" or "over limits"**, never "complies".
+- **Files of the folder are run in order.** This one needs two others before it.
+
+Choices of ours, shown to the user: a bedroom of 9 m² or more has room for a double bed, unless set otherwise; every living room gets all the people; a study in the 2017 edition has one person from 9:00 to 18:00.
+
+Not there yet: ceiling fans, corridors and shared areas, studio flats, the 2026 edition's test of whether a home counts as mechanically ventilated, England's 4.5 m limit on the depth of open-plan rooms, and overhangs as a means to comply.
 
 ### 6. Report
 

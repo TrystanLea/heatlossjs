@@ -26,7 +26,7 @@ var cooling_panel = (function() {
                   ["upper", "Upper floors", { light: "Light: timber", medium: "Medium: timber with screed", heavy: "Heavy: concrete" }]];
     var USES = ["bedroom", "living", "kitchen", "study", "bathroom", "circulation", "utility", "other"], LIVED_IN = ["bedroom", "living", "kitchen", "study"];
     var WAYS = [["shut", "Kept shut"], ["warm", "100 mm when warm"], ["fine", "Wide on fine days"], ["night", "200 mm at night when warm"], ["fine+night", "On fine days and at night"]];
-    var SHADES = [["outside", "Outside blind or shutter"], ["inside", "Inside blind or curtain"], ["canopy", "Awning or sail"]];
+    var SHADES = [["outside", "Outside blind or shutter"], ["inside", "Inside blind or curtain"], ["canopy", "Awning, fixed to the house"], ["sail", "Sail, put up by hand"]];
     var TIMES = [["always", "Always", undefined], ["summer", "May to September", { months: [5, 9] }], ["warm", "Days over 20 °C", { reaches: 20 }], ["heatwave", "In heatwaves", { months: [5, 9], reaches: 22, running: 2 }]];
 
     var HOT_WATER = [["night", "2:00 to 4:00", [2, 4]], ["day", "13:00 to 14:30", [13, 14.5]], ["evening", "18:00 to 19:30", [18, 19.5]]];
@@ -61,14 +61,17 @@ var cooling_panel = (function() {
         results: {},                    // by name: "passive", "active", "check" with the units on the plan, and "bare", "bare active" for no measures
         kept: null, compare: "bare",
         open: { place: true, build: true, rooms: false, windows: false, units: true, assumed: false },
-        light: null                     // the rooflight shown
+        light: null,                    // the rooflight shown
+        checks: { key: null, running: false, error: null, results: {}, wanted: 0, ran: null }      // of the overheating checks, by the id of each run
     });
-    var loading = null, worker = null, request = 0;
+    store.open.checks = false;
+    var loading = null;
 
     function script(name) {
         return new Promise(function(done, fail) {
             var s = document.createElement("script");
             s.src = FOLDER+name+VERSION;
+            s.async = false;                // run in the order asked for, as some need those before them
             s.onload = done;
             s.onerror = function() { fail(new Error("Could not load "+name)); };
             document.head.appendChild(s);
@@ -79,7 +82,7 @@ var cooling_panel = (function() {
         var css = document.createElement("link");
         css.rel = "stylesheet"; css.href = FOLDER+"cooling_panel.css"+VERSION;
         document.head.appendChild(css);
-        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js"].map(script)).then(function() { store.loaded = true; })
+        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js", "cooling_checks.js"].map(script)).then(function() { store.loaded = true; })
             .catch(function(e) { store.problem = e.message; loading = null; });
         return loading;
     }
@@ -92,35 +95,42 @@ var cooling_panel = (function() {
     }
     function place_key(site) { return site && typeof site.lat==="number" && typeof site.lon==="number" ? site.lat.toFixed(2)+","+site.lon.toFixed(2)+","+(site.year || 2022) : null; }
 
-    function stop() { request++; if (worker) worker.terminate(); worker = null; store.running = false; }
-    function reset() { stop(); store.results = {}; store.kept = null; store.key = null; store.error = null; store.light = null; }
-
-    // Run the jobs one after another. A change meanwhile drops what is left of them
-    function run(jobs) {
-        stop();
-        var n = request, left = jobs.length, fresh = {};
-        store.running = true;
-        store.error = null;
-        function done(m) {
-            if (m.n!==request) return;
-            if (m.error) { stop(); store.error = m.error; store.results = {}; return; }
-            fresh[m.name] = Vue.markRaw(m.result);
-            store.results = Object.assign({}, fresh);
-            if (!--left) store.running = false;
+    // Runs jobs one after another and puts what comes of them in at.results. New jobs drop what is left of the last
+    function runner(at) {
+        var worker = null, request = 0;
+        function stop() { request++; if (worker) worker.terminate(); worker = null; at.running = false; }
+        function run(jobs) {
+            stop();
+            var n = request, left = jobs.length, fresh = {};
+            at.running = true;
+            at.error = null;
+            function done(m) {
+                if (m.n!==request) return;
+                if (m.error) { stop(); at.error = m.error; at.results = {}; return; }
+                fresh[m.name] = Vue.markRaw(m.result);
+                at.results = Object.assign({}, fresh);
+                if (!--left) at.running = false;
+            }
+            function here() {               // where the page may not start a worker, such as when it is opened as a file
+                var job = jobs.shift();
+                if (!job || n!==request) return;
+                var m = { n: n, name: job.name };
+                try { m.result = cooling_model.run(job.input); } catch (e) { m.error = e.message; }
+                done(m);
+                setTimeout(here, 20);
+            }
+            if (window.location.protocol==="file:" || !window.Worker) { setTimeout(here, 50); return; }
+            worker = new Worker(FOLDER+"cooling_worker.js"+VERSION);
+            worker.onmessage = function(e) { done(e.data); };
+            worker.onerror = function(e) { done({ n: n, error: e.message || "The calculation could not be started" }); };
+            worker.postMessage({ n: n, jobs: jobs });
         }
-        function here() {               // where the page may not start a worker, such as when it is opened as a file
-            var job = jobs.shift();
-            if (!job || n!==request) return;
-            var m = { n: n, name: job.name };
-            try { m.result = cooling_model.run(job.input); } catch (e) { m.error = e.message; }
-            done(m);
-            setTimeout(here, 20);
-        }
-        if (window.location.protocol==="file:" || !window.Worker) { setTimeout(here, 50); return; }
-        worker = new Worker(FOLDER+"cooling_worker.js"+VERSION);
-        worker.onmessage = function(e) { done(e.data); };
-        worker.onerror = function(e) { done({ n: n, error: e.message || "The calculation could not be started" }); };
-        worker.postMessage({ n: n, jobs: jobs });
+        return { run: run, stop: stop };
+    }
+    var design = runner(store), checks = runner(store.checks);
+    function reset() {
+        design.stop(); store.results = {}; store.kept = null; store.key = null; store.error = null; store.light = null;
+        checks.stop(); store.checks.results = {}; store.checks.key = null; store.checks.error = null; store.checks.ran = null;
     }
 
     function when(ms, short) {
@@ -163,16 +173,17 @@ var cooling_panel = (function() {
           <button class="fp-link" @click="add">+ Add a shade</button>
         </div>`,
         methods: {
-            kind: function(m) { return m.kind==="canopy" ? "canopy" : m.share>0.45 ? "inside" : "outside"; },
+            kind: function(m) { return m.kind==="canopy" ? (m.loose ? "sail" : "canopy") : cooling_plan.is_inside(m) ? "inside" : "outside"; },
             canopy: function(m) { return m.shading && m.shading.canopy || {}; },
             made: function(kind, use) {
-                var m = kind==="canopy" ? { kind: "canopy", shading: { canopy: { depth: 1.5, above: 0.3, left: 0.5, right: 0.5 } } } : { kind: "shade", share: kind==="inside" ? 0.7 : 0.2 };
+                var out = kind==="canopy" || kind==="sail", m = out ? { kind: "canopy", shading: { canopy: { depth: 1.5, above: 0.3, left: 0.5, right: 0.5 } } } : { kind: "shade", share: kind==="inside" ? 0.7 : 0.2, inside: kind==="inside" };
+                if (kind==="sail") m.loose = true;
                 if (use) m.when = clone(use);
                 return m;
             },
             send: function(list) { this.$emit("change", list); },
             set: function(i, m) { var l = clone(this.list); l[i] = m; this.send(l); },
-            edit: function(i, key, v) { var m = clone(this.list[i]); m[key] = v; this.set(i, m); },
+            edit: function(i, key, v) { var m = clone(this.list[i]); m.inside = cooling_plan.is_inside(m); m[key] = v; this.set(i, m); },
             edit_canopy: function(i, key, v) {
                 var m = clone(this.list[i]), c = m.shading.canopy;
                 if (!(1*v>0) && (key==="depth" || key==="lets")) { this.$forceUpdate(); return; }
@@ -213,6 +224,7 @@ var cooling_panel = (function() {
             opening: function() { var o = this.s.opening; return o===undefined ? "" : o==="fixed" ? "fixed" : o.kind; },
             way: function() { var o = this.s.open; return o===undefined ? "" : o.every(function(x) { return typeof x==="string"; }) ? o.join("+") : "own"; },
             house_way: function() { var o = this.house.open || ["warm"]; return (WAYS.filter(function(w) { return w[0]===o.join("+"); })[0] || [0, "as set"])[1]; },
+            reach: function() { var o = Object.assign({}, this.win.opening, { angle: undefined }); return cooling_checks.widest_angle(Object.assign({}, this.win, { opening: o }), 90); },
             assumed_opening: function() { var o = this.win.opening; return !o ? "does not open" : o.kind==="slide" ? "half of a slider" : "hinged, "+o.width.toFixed(1)+" m wide"; }
         },
         template: `<div>
@@ -244,6 +256,10 @@ var cooling_panel = (function() {
           <div class="fp-grid3" v-if="opening=='hinged' || opening=='slide'">
             <div class="fp-field" v-for="f in [['width','Opening width'],['height','Opening height'],['z','Middle, above floor']]" :key="f[0]"><label>{{ f[1] }}</label>
               <div class="fp-unit"><input type="number" min="0.05" step="0.05" :value="s.opening[f[0]]" @change="put_opening(f[0], $event.target.value)"><span>m</span></div></div>
+          </div>
+          <div class="fp-grid2" v-if="opening=='hinged'">
+            <div class="fp-field"><label>Hinges at</label><select :value="s.opening.hung || 'side'" @change="put(['opening','hung'], $event.target.value=='top' ? 'top' : undefined)"><option value="side">The side</option><option value="top">The top or bottom</option></select></div>
+            <div class="fp-field" title="For the overheating checks. If it is not entered, the window is taken to open outwards, no further than its handle can be reached"><label>Opens at most, for checks</label><div class="fp-unit"><input type="number" min="5" max="90" step="5" :value="s.opening.angle" :placeholder="Math.round(reach)" @change="num(['opening','angle'], $event.target.value, 5, 90)"><span>°</span></div></div>
           </div>
 
           <div class="cp-sub">Shades</div>
@@ -298,7 +314,7 @@ var cooling_panel = (function() {
                 if (key==="sides") q.left = q.right = Math.max(0, 1*v); else q[key] = Math.max(0, 1*v);
                 this.put(["shading", part], q);
             },
-            own_start: function() { var h = clone(this.house.measures || []); return h.length ? h : [{ kind: "shade", share: 0.2, when: { months: [5, 9], reaches: 20 } }]; },
+            own_start: function() { var h = clone(this.house.measures || []); return h.length ? h : [{ kind: "shade", share: 0.2, inside: false, when: { months: [5, 9], reaches: 20 } }]; },
             clear: function() { put(this.plan, ["windows", this.win.id], undefined); this.$emit("change"); }
         }
     };
@@ -610,12 +626,67 @@ var cooling_panel = (function() {
             <p v-else class="fp-muted">Calculating…</p>
           </details>
 
+          <details class="fp-section" v-if="q" :open="store.open.checks" @toggle="store.open.checks=$event.target.open">
+            <summary>Overheating checks <small>Document O, TM59</small></summary>
+            <p class="fp-muted">For new homes, as indications only. They are not a formal assessment, and say nothing about how accurate the loads above are.</p>
+            <div class="fp-grid2">
+              <div class="fp-field"><label>Approved Document O for</label><select :value="set.nation || ''" @change="put(['checks','nation'], $event.target.value)"><option value="">Choose…</option><option value="wales">Wales</option><option value="england">England</option></select></div>
+              <div class="fp-field" v-if="set.nation=='england'"><label>Place</label><select :value="set.high_risk ? 1 : ''" @change="flag('high_risk', $event.target.value)"><option value="">Most of England</option><option value="1">High risk: much of London</option></select></div>
+              <div class="fp-field" v-if="set.nation=='wales'"><label>Home</label><select :value="set.flat ? 1 : ''" @change="flag('flat', $event.target.value)"><option value="">House</option><option value="1">Flat</option></select></div>
+            </div>
+            <template v-if="set.nation">
+            <div class="fp-grid2">
+              <div class="fp-field"><label>Upstairs windows</label><select :value="set.guarded===undefined ? '' : set.guarded ? 'yes' : 'no'" @change="put(['checks','guarded'], {yes: true, no: false}[$event.target.value])"><option value="">Assumed guarded</option><option value="yes">Guarded to 1.1 m, so open fully</option><option value="no">Not guarded, so held to 100 mm</option></select></div>
+              <div class="fp-field"><label>Bedroom windows at night</label><select :value="set.nights===false ? 'no' : ''" @change="put(['checks','nights'], $event.target.value ? false : undefined)"><option value="">Can be opened</option><option value="no">Shut: noise, security, fumes</option></select></div>
+              <div class="fp-field"><label>Ground floor, empty or asleep</label><select :value="set.secure ? 1 : ''" @change="flag('secure', $event.target.value)"><option value="">Windows shut</option><option value="1">Can be left open safely</option></select></div>
+              <div class="fp-field"><label>People</label><select :value="set.vulnerable ? 1 : ''" @change="flag('vulnerable', $event.target.value)"><option value="">Usual</option><option value="1">Vulnerable: stricter limits</option></select></div>
+              <div class="fp-field"><label>Surroundings without trees</label><div class="fp-unit"><input type="number" min="0" max="80" :value="set.horizon" placeholder="as entered" @change="put(['checks','horizon'], $event.target.value==='' ? undefined : Math.min(80, Math.max(0, 1*$event.target.value)))"><span>°</span></div></div>
+              <div class="fp-field"><label>Home is</label><select :value="set.existing ? 1 : ''" @change="flag('existing', $event.target.value)"><option value="">New</option><option value="1">Existing</option></select></div>
+            </div>
+            <table class="fp-table cp-rooms" v-if="bedrooms.length"><tr v-for="r in bedrooms" :key="r.id"><td>{{ q.names[r.id] }}</td><td class="num"><select :aria-label="'Bed in '+q.names[r.id]" :value="(set.beds || {})[r.id] || ''" @change="put(['checks','beds',r.id], $event.target.value ? 1*$event.target.value : undefined)"><option value="">Assumed by size</option><option value="2">Room for a double bed</option><option value="1">Single bed only</option></select></td></tr></table>
+
+            <template v-if="document_o">
+              <div class="cp-sub">{{ document_o.title }}</div>
+              <p v-if="document_o.exempt" class="fp-muted"><b>The sums may not be needed.</b> Windows open on opposite sides, and Wales takes such a house to comply if it also meets Approved Document F and the rules on noise, pollution, security and falls (Table 1.1). Ask building control.</p>
+              <table class="fp-table cp-check">
+                <tr><th></th><th class="num">Now</th><th class="num">Limit</th><th></th></tr>
+                <tr v-for="r in document_o.rows" :key="r.what"><td>{{ r.what }}<br><small class="fp-muted">{{ r.clause }}</small></td><td class="num">{{ amount(r, r.value) }}</td><td class="num">{{ r.at_least ? '≥' : '≤' }} {{ amount(r, r.limit) }}</td><td><span :class="r.ok ? 'cp-in' : 'cp-out'">{{ r.ok ? '✓ Meets' : '✕ Misses' }}</span></td></tr>
+              </table>
+              <p class="fp-muted">{{ document_o.about.join(" ") }} Floor area leaves out inside walls, so shares come out slightly high. Where this is missed, the other route is TM59.</p>
+            </template>
+
+            <div class="cp-sub">TM59, through the summer</div>
+            <p v-if="check_error" class="fp-warn">{{ check_error }}</p>
+            <p v-else-if="!sized" class="fp-muted">Set build-up and surroundings first.</p>
+            <p v-else-if="!weather" class="fp-muted">Get the weather first.</p>
+            <template v-else>
+              <div class="fp-buttons"><button class="primary" :disabled="store.checks.running" @click="run_checks">{{ store.checks.running ? 'Running '+(tested.length+1)+' of '+store.checks.wanted+'…' : tested.length ? 'Run again' : 'Run '+check_cases.length+' tests' }}</button></div>
+              <p v-if="store.checks.error" class="fp-warn">{{ store.checks.error }}</p>
+              <p v-if="tested.length && !store.checks.running && store.checks.key!==checks_key" class="fp-warn">Something has changed since these were run.</p>
+              <div v-for="t in tested" :key="t.id" :class="{'cp-old': store.checks.key!==checks_key}">
+                <div class="cp-case"><b>{{ t.title }}</b><span :class="t.ok ? 'cp-in' : 'cp-out'">{{ t.ok ? '✓ Within limits' : '✕ Over limits' }}</span></div>
+                <table class="fp-table cp-check">
+                  <tr><th>Room</th><th class="num" v-for="h in heads(t)" :key="h.what">{{ h.what }}<br><small>at most {{ h.limit }}{{ h.unit=='%' ? '%' : '' }}</small></th></tr>
+                  <tr v-for="r in t.rooms" :key="r.id"><td>{{ r.name }}</td><td class="num" v-for="h in heads(t)" :key="h.what"><template v-for="x in r.tests.filter(function(x) { return x.what==h.what; })" :key="x.what"><span :class="{'cp-out': !x.ok}">{{ x.ok ? '' : '✕ ' }}{{ x.unit=='%' ? near(x)+'%' : x.value }}</span></template></td></tr>
+                </table>
+                <p class="fp-muted">{{ heads(t).map(function(h) { return h.what+': '+h.clause; }).join('. ') }}. {{ t.about.join(" ") }}</p>
+              </div>
+              <p class="fp-muted">Run on the weather of {{ weather.label }}. TM59 asks for CIBSE's design year for the place (DSY1, 2020s for the 2017 edition and 2050s for the 2026 one), which you can buy and open above as an EPW file. People, appliances and window opening are TM59's, not yours, and are severe on purpose. A room close to a limit can fall either side of it.</p>
+            </template>
+            <details class="cp-fixed"><summary>Taken for granted, and not checked</summary>
+              <ul class="cp-assumed"><li v-for="x in check_remarks" :key="x">{{ x }}</li></ul>
+              <div class="cp-sub">Document O also asks about</div>
+              <ul class="cp-assumed"><li v-for="x in REMINDERS" :key="x">{{ x }}</li></ul>
+            </details>
+            </template>
+          </details>
+
           <details class="fp-section" v-if="q" :open="store.open.assumed" @toggle="store.open.assumed=$event.target.open">
             <summary>Assumed, please check <small>{{ assumed.length }}</small></summary>
             <ul class="cp-assumed"><li v-for="x in assumed" :key="x.what+x.value">{{ x.what }}: <b>{{ x.value }}</b><small class="fp-muted" v-if="x.where.length"> {{ x.where.length>3 ? x.where.length+' places' : x.where.join('; ') }}</small></li></ul>
             <template v-if="notes.length"><div class="cp-sub">Notes</div><ul class="cp-assumed"><li v-for="n in notes" :key="n">{{ n }}</li></ul></template>
           </details>
-          <p class="fp-muted">An indication, not a compliance check. Humidity is not modelled, and results have not been compared with measurements in a real house. <a href="https://github.com/TrystanLea/heatlossjs/blob/master/docs/cooling-methodology.md" target="_blank" rel="noopener">Method and tests</a></p>
+          <p class="fp-muted">An indication, not a compliance certificate. Humidity is not modelled, and results have not been compared with measurements in a real house. <a href="https://github.com/TrystanLea/heatlossjs/blob/master/docs/cooling-methodology.md" target="_blank" rel="noopener">Method and tests</a></p>
           </template>
         </div>`,
         methods: {
@@ -683,11 +754,25 @@ var cooling_panel = (function() {
                 if (this.q.design.cooling.units.length) jobs.push({ name: "check", input: Object.assign({}, input, { cooling: this.q.design.cooling }) });
                 jobs.push({ name: "bare", input: idle(bare) });
                 if (input.cooling.units.length) jobs.push({ name: "bare active", input: bare });
-                run(jobs);
+                design.run(jobs);
             },
             keep: function() {
                 store.kept = { at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), results: { passive: store.results.passive, active: store.results.active } };
                 store.compare = "kept";
+            },
+
+            // ---- overheating checks
+            flag: function(key, v) { this.put(["checks", key], v ? true : undefined); },
+            amount: function(r, x) { return (r.unit ? x.toFixed(1) : +x.toFixed(2))+(r.unit==="%" ? "%" : r.unit ? " "+r.unit : ""); },
+            near: function(x) { return x.value.toFixed(Math.abs(x.value-x.limit)<0.05 ? 2 : 1); },        // so that 3.02 is not shown as 3.0
+            heads: function(t) { var seen = {}; return [].concat.apply([], t.rooms.map(function(r) { return r.tests; })).filter(function(x) { var old = seen[x.what]; seen[x.what] = true; return !old; }); },
+            run_checks: function() {
+                var list = this.check_cases;
+                store.checks.key = this.checks_key;
+                store.checks.results = {};
+                store.checks.wanted = list.length;
+                store.checks.ran = Vue.markRaw({ cases: list, q: this.q });
+                checks.run(list.map(function(c) { return { name: c.id, input: c.input }; }));
             },
 
             // ---- units
@@ -790,6 +875,22 @@ var cooling_panel = (function() {
             }
             if (q.input.rooms.some(function(r) { return r.heated; }) && this.plan.rooms.some(function(r) { return r.ufh.length; })) out.push("Do not cool through underfloor heating on these figures. Damp is not modelled, and a cold floor can be wet.");
             return out;
+        },
+        set: function() { return this.cooling.checks || {}; },
+        bedrooms: function() { var q = this.q; return this.rooms.filter(function(r) { return q.uses[r.id]==="bedroom"; }); },
+        document_o: function() { return this.set.nation ? cooling_checks.areas(this.q, this.set)[this.set.nation] || null : null; },
+        check_made: function() {
+            if (!this.q || !this.weather || !this.set.nation) return { cases: [] };
+            try { return { cases: cooling_checks.cases(this.q, this.set) }; } catch (e) { return { cases: [], error: e.message }; }
+        },
+        check_cases: function() { return this.check_made.cases; },
+        check_error: function() { return this.check_made.error; },
+        check_remarks: function() { return cooling_checks.remarks(this.q, this.set); },
+        REMINDERS: function() { return cooling_checks.REMINDERS; },
+        checks_key: function() { return this.key+JSON.stringify(this.set); },
+        tested: function() {
+            var at = store.checks;
+            return at.ran ? at.ran.cases.filter(function(c) { return at.results[c.id]; }).map(function(c) { return cooling_checks.test(c, at.results[c.id], at.ran.q); }) : [];
         },
         insulations: function() { return Object.keys(cooling_plan.INSULATION); },
         type_list: function() { var t = this.q.types; return Object.keys(t).sort().map(function(k) { return { name: k }; }); },
