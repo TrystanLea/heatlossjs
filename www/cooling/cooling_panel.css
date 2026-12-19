@@ -4,8 +4,7 @@
 .cp-card .fp-stats { margin-bottom: 10px; }
 .cp-shown { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .cp-old { opacity: 0.45; }
-.cp-results th[colspan] { text-align: center; }
-.cp-before { color: var(--muted); }
+.cp-results { margin-top: 12px; }
 .cp-results tr.cp-picked td { background: var(--accent-soft); }
 .cp-measure { background: var(--bg); border-radius: 8px; padding: 8px 10px 0; margin-bottom: 8px; position: relative; }
 .cp-measure > .fp-x { position: absolute; top: 2px; right: 2px; z-index: 1; }
@@ -28,9 +27,10 @@
 .cp-key b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .cp-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
 .cp-row .fp-field { margin-bottom: 0; flex: 1; }
-.cp-rooms.cp-units input[type=number] { width: 68px; }
+.cp-rooms.cp-units input[type=number] { width: 50px; }
+.cp-tick { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; }
+.cp-tick input { flex: none; margin: 2px 0 0; }
 .cp-units td { vertical-align: top; }
-.cp-units input.cp-short { border-color: var(--short); }
 .cp-units .cp-hot { color: var(--short); }
 .cp-coil { padding: 0; font-size: 12px; }
 .cp-coil-row { display: flex; align-items: center; gap: 2px; margin-bottom: 2px; }

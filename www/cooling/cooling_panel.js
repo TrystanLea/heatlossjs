@@ -60,8 +60,7 @@ var cooling_panel = (function() {
         weather: null,                  // { key, label, source, summary, data }
         fetching: false, weather_error: null,
         key: null, running: false, error: null,
-        results: {},                    // by name: "passive", "active", "check" with the units on the plan, and "bare", "bare active" for no measures
-        kept: null, compare: "bare",
+        results: {},                    // by name: "passive", "active", "check" with the units on the plan, and "bare" for no measures, which is for the report
         air: false,                     // temperatures shown are of the air, and not as felt. The report and checks are always as felt
         open: { place: true, build: true, rooms: false, windows: false, units: true, assumed: false },
         light: null,                    // the rooflight shown
@@ -98,8 +97,8 @@ var cooling_panel = (function() {
     }
     function place_key(site) { return site && typeof site.lat==="number" && typeof site.lon==="number" ? site.lat.toFixed(2)+","+site.lon.toFixed(2)+","+(site.year || 2022) : null; }
 
-    // Runs jobs one after another and puts what comes of them in at.results. New jobs drop what is left of the last
-    function runner(at) {
+    // Runs jobs one after another and puts what comes of them in at.results: each as it is done, or all together at the end. New jobs drop what is left of the last
+    function runner(at, together) {
         var worker = null, request = 0, made = {};          // made: the last result of each name, with the input it was made from
         function stop() { request++; if (worker) worker.terminate(); worker = null; at.running = false; }
         function run(jobs) {
@@ -120,8 +119,9 @@ var cooling_panel = (function() {
                 if (m.error) { stop(); at.error = m.error; at.results = {}; return; }
                 fresh[m.name] = Vue.markRaw(m.result);
                 made[m.name] = { key: from[m.name], result: fresh[m.name] };
-                at.results = Object.assign({}, fresh);
-                if (!--left) at.running = false;
+                left--;
+                if (!left || !together) at.results = Object.assign({}, fresh);
+                if (!left) at.running = false;
             }
             function here() {               // where the page may not start a worker, such as when it is opened as a file
                 var job = jobs.shift();
@@ -140,9 +140,9 @@ var cooling_panel = (function() {
         function forget() { stop(); made = {}; }
         return { run: run, forget: forget };
     }
-    var design = runner(store), checks = runner(store.checks);
+    var design = runner(store, true), checks = runner(store.checks);
     function reset() {
-        design.forget(); store.results = {}; store.kept = null; store.key = null; store.error = null; store.light = null;
+        design.forget(); store.results = {}; store.key = null; store.error = null; store.light = null;
         checks.forget(); store.checks.results = {}; store.checks.key = null; store.checks.error = null; store.checks.ran = null;
     }
 
@@ -241,6 +241,7 @@ var cooling_panel = (function() {
             shape: function() { return this.s.shading || {}; },
             // fixed to the house. A canopy lets some light through, and is only offered if the file has one: others are awnings, in shades
             roofs: function() { return [["overhang", "Overhang"]].concat(this.shape.canopy ? [["canopy", "Canopy"]] : []); },
+            house_shades: function() { return this.house.measures || []; },
             own_shades: function() { return this.s.measures!==undefined; },
             opening: function() { var o = this.s.opening; return o===undefined ? "" : o==="fixed" ? "fixed" : o.kind; },
             way: function() { var o = this.s.open; return o===undefined ? "" : o.every(function(x) { return typeof x==="string"; }) ? o.join("+") : "own"; },
@@ -284,11 +285,8 @@ var cooling_panel = (function() {
           </div>
 
           <div class="cp-sub">Shades</div>
-          <template v-if="own_shades || rooflight">
-            <cooling-shades :list="s.measures || []" @change="put('measures', $event)"></cooling-shades>
-            <button v-if="!rooflight" class="fp-link" @click="put('measures', undefined)">Use the house's instead</button>
-          </template>
-          <p v-else class="fp-muted">{{ (house.measures || []).length ? "As set for the whole house." : "None." }} <button class="fp-link" @click="put('measures', own_start())">Set for this window</button></p>
+          <cooling-shades v-if="own_shades || rooflight || !house_shades.length" :list="s.measures || []" @change="put_shades"></cooling-shades>
+          <p v-else class="fp-muted">As set for the whole house. <button class="fp-link" @click="put_shades(house_shades)">Change for this window</button></p>
 
           <details class="cp-fixed">
             <summary>Overhangs, fins and surroundings</summary>
@@ -339,7 +337,8 @@ var cooling_panel = (function() {
             },
             // How far it goes past a side of the window, as used: no further than the wall does
             past: function(part, side) { return +(((this.win.shading || {})[part] || this.shape[part])[side] || 0).toFixed(2); },
-            own_start: function() { var h = clone(this.house.measures || []); return h.length ? h : [{ kind: "shade", share: 0.2, inside: false, when: { months: [5, 9], reaches: 20 } }]; },
+            // none is kept only where it says something: that the house's are not used here, or that a rooflight has been looked at
+            put_shades: function(list) { this.put("measures", list.length || this.rooflight || this.house_shades.length ? clone(list) : undefined); },
             clear: function() { put(this.plan, ["windows", this.win.id], undefined); this.$emit("change"); }
         }
     };
@@ -429,12 +428,11 @@ var cooling_panel = (function() {
             // Cooled rooms are shown with the units entered, or held at their settings while there are none
             with_units: function() { return !!this.q && this.q.design.cooling.units.length>0; },
             cooled: function() { return this.with_units ? store.results.check || null : this.active; },
-            before: function() {
-                if (store.compare==="kept" && store.kept) return store.kept.results;
-                if (store.compare==="bare" && store.results.bare) return { passive: store.results.bare, active: store.results["bare active"] };
-                return null;
+            // Rooms with all that is set in place, hottest first
+            rows: function() {
+                function top(r) { return (r.now || r.peak).value; }
+                return this.rows_in(store.air).sort(function(x, y) { return top(y)-top(x); });
             },
-            rows: function() { return this.rows_in(store.air); },
             shown: function() { return this.shown_in(this.rows); },         // the room with its days drawn
             series: function() { return this.series_in(this.shown, store.air); },
             // text that changes when the results would
@@ -446,7 +444,7 @@ var cooling_panel = (function() {
                 var out = {}, sized = this.sized, units = this.with_units;
                 // with rooms cooled: hottest hour without cooling, then with it. Rooms beside a cooled one can change too
                 this.rows.forEach(function(r) {
-                    var now = r.cooled===null ? r.peak.value : r.cooled, a = r.peak.value.toFixed(1), b = now.toFixed(1);
+                    var now = (r.now || r.peak).value, a = r.peak.value.toFixed(1), b = now.toFixed(1);
                     out[r.id] = { value: (now-COLD)/(HOT-COLD), text: (a===b ? "" : a+" → ")+b+" °C", short: b+" °C", sub: units && r.unit===false ? "no fan coil" : !sized || r.load===null ? null : units ? r.unit && r.gives!==null ? "fan coil gives "+Math.round(r.gives)+" W" : null : "needs "+Math.round(r.load)+" W" };
                 });
                 return this.rows.length ? { from: COLD, air: store.air, to: HOT+"+ °C peak"+(this.cooled ? units ? ", no cooling → with your fan coils" : ", no cooling → held at setting" : ""), rooms: out } : null;
@@ -526,30 +524,24 @@ var cooling_panel = (function() {
           <p v-if="store.running && !rows.length" class="fp-muted">Calculating a year, ten minutes at a time…</p>
           <div v-if="rows.length && q" :class="{'cp-old': store.running || store.key!==key}">
             <div class="fp-results-head">
-              <div><span>Warmest room, no cooling</span><b>{{ rows[0].peak.value.toFixed(1) }} °C</b><span>{{ rows[0].name }}, {{ when(rows[0].peak.time) }}</span></div>
-              <div v-if="units.length && sized && active"><span>Cooling, highest all together</span><b>{{ (active.peak.cooling.value/1000).toFixed(1) }} kW</b><span>{{ when(active.peak.cooling.time) }}</span></div>
-              <div v-else><span>Cooling load</span><b>–</b><span>{{ units.length ? (sized ? 'calculating' : 'see below') : 'no rooms cooled' }}</span></div>
+              <div><span>Warmest room</span><template v-if="rows[0].now"><b>{{ rows[0].now.value.toFixed(1) }} °C</b><span>{{ rows[0].name }}, {{ when(rows[0].now.time) }}</span></template><template v-else><b>–</b><span>calculating</span></template></div>
+              <div v-if="show_loads && cooled"><span>Cooling, highest all together</span><b>{{ (cooled.peak.cooling.value/1000).toFixed(1) }} kW</b><span>{{ when(cooled.peak.cooling.time) }}</span></div>
+              <div v-else><span>Cooling</span><b>–</b><span>{{ units.length ? (sized ? 'calculating' : 'see below') : 'no rooms cooled' }}</span></div>
             </div>
             <p class="fp-warn" v-if="units.length && !sized">Loads are not shown yet, as guesses here can put a bedroom's load out by nearly half. Set: {{ missing.join(", ") }}.</p>
             <div class="cp-shown"><span>Temperatures</span><span class="fp-toggle" role="group" aria-label="Temperatures shown"><button :class="{active: !store.air}" :aria-pressed="!store.air" @click="show_air(false)">As felt</button><button :class="{active: store.air}" :aria-pressed="store.air" @click="show_air(true)">Air</button></span></div>
-            <div class="cp-row" style="margin-top:12px">
-              <div class="fp-field"><label>Compare with</label><select v-model="store.compare"><option value="none">Nothing</option><option value="bare">No shades, windows shut</option><option v-if="store.kept" value="kept">Kept at {{ store.kept.at }}</option></select></div>
-              <button @click="keep" :disabled="store.running" title="Keep these results, to compare with what you change next">Keep these</button>
-            </div>
             <table class="fp-table fp-clickable cp-results">
-              <tr><th rowspan="2">Room</th><th :colspan="before ? 2 : 1">Hottest hour °C</th><th v-if="show_loads" :colspan="before ? 2 : 1">Cooling W</th></tr>
-              <tr><th class="num">Now</th><th class="num" v-if="before">{{ store.compare=='bare' ? 'Without' : 'Kept' }}</th><template v-if="show_loads"><th class="num">Now</th><th class="num" v-if="before">{{ store.compare=='bare' ? 'Without' : 'Kept' }}</th></template></tr>
+              <tr><th>Room</th><th class="num">Hottest hour °C</th><th class="num" v-if="show_loads">Cooling W</th></tr>
               <tr v-for="r in rows" :key="r.id" :class="{'cp-picked': shown && r.id==shown.id}" @click="$emit('pick', {kind:'room', id:r.id})">
-                <td>{{ r.name }}</td><td class="num"><b>{{ r.peak.value.toFixed(1) }}</b></td><td class="num cp-before" v-if="before">{{ r.before===null ? '–' : r.before.toFixed(1) }}</td>
-                <template v-if="show_loads"><td class="num"><b>{{ r.load===null ? '' : fmt(r.load) }}</b></td><td class="num cp-before" v-if="before">{{ r.load_before===null ? '' : fmt(r.load_before) }}</td></template>
+                <td>{{ r.name }}</td><td class="num"><b>{{ r.now ? r.now.value.toFixed(1) : '–' }}</b></td><td class="num" v-if="show_loads">{{ r.gives>0 ? fmt(r.gives) : '' }}</td>
               </tr>
-              <tr class="fp-total-row" v-if="show_loads"><td>All together</td><td></td><td v-if="before"></td><td class="num">{{ fmt(active.peak.cooling.value) }}</td><td class="num cp-before" v-if="before">{{ before.active ? fmt(before.active.peak.cooling.value) : '' }}</td></tr>
+              <tr class="fp-total-row" v-if="show_loads && cooled"><td>All together</td><td></td><td class="num">{{ fmt(cooled.peak.cooling.value) }}</td></tr>
             </table>
-            <p class="fp-muted">Temperatures are with no active cooling, {{ store.air ? 'of the air, as a thermostat reads it' : 'as felt: the mean of the air and the surfaces round it' }}.<template v-if="cooled"> After the arrow, the plan shows the hottest hour {{ with_units ? 'with the fan coils on the plan' : 'if every ticked room is held at its setting. Add fan coils to see what they would do' }}.<template v-if="!store.air"> Warm surfaces make a room feel warmer than its thermostat reads.</template></template><template v-if="store.air"> The overheating checks and the report use temperatures as felt.</template><template v-if="show_loads"> Rooms peak at different hours, so all together is less than their sum. Cooling W is what would hold each room at its setting, whatever fan coils there are, with no margin. About {{ fmt(Math.round(active.totals.cooling/10)*10) }} kWh of cooling in the year, good only to a factor of two in a low-energy house.</template></p>
+            <p class="fp-muted">With your shades and window opening, and {{ with_units ? 'the fan coils on the plan' : units.length ? 'each cooled room held at its setting. Add fan coils to see what they would do' : 'no active cooling' }}. Temperatures are {{ store.air ? 'of the air, as a thermostat reads it. The overheating checks and the report use temperatures as felt' : 'as felt: the mean of the air and the surfaces round it'+(units.length ? ', so a room can feel warmer than its thermostat reads' : '') }}.<template v-if="show_loads && cooled"> Cooling W is the most {{ with_units ? 'the fan coils give' : 'each room takes' }} in any hour, with no margin. Rooms peak at different hours, so all together is less than their sum. About {{ fmt(Math.round(cooled.totals.cooling/10)*10) }} kWh of cooling in the year, good only to a factor of two in a low-energy house.</template></p>
 
             <h4 v-if="shown">{{ shown.name }} <small>warmest days</small></h4>
             <cooling-chart v-if="shown && series" :series="series" :t0="passive.t0" :at="(shown.peak.time-passive.t0)/3600e3"></cooling-chart>
-            <p class="fp-muted" v-if="shown">Over 26 °C for {{ fmt(shown.hours) }} hours of the year with no cooling.<template v-if="show_loads && shown.load!==null"> Holding it at its setting takes up to {{ fmt(shown.load) }} W, at {{ when(shown.load_at) }}.</template><template v-if="shown.cooled!==null"> {{ with_units ? 'With your fan coils' : 'Held at its setting' }}, {{ store.air ? 'its air reaches' : 'it feels' }} {{ shown.cooled.toFixed(1) }} °C at most.</template></p>
+            <p class="fp-muted" v-if="shown">With no active cooling, {{ store.air ? 'its air would reach' : 'it would feel' }} {{ shown.peak.value.toFixed(1) }} °C at most, and be over 26 °C for {{ fmt(shown.hours) }} hours of the year.<template v-if="show_loads && shown.load!==null"> Holding it at its setting takes up to {{ fmt(shown.load) }} W, at {{ when(shown.load_at) }}.</template></p>
           </div>
 
           <!-- Settings of the house -->
@@ -604,32 +596,48 @@ var cooling_panel = (function() {
           </details>
 
           <details class="fp-section" v-if="q" :open="store.open.rooms" @toggle="store.open.rooms=$event.target.open">
-            <summary>Rooms to cool <small>{{ units.length ? units.length+' cooled' : 'none' }}</small></summary>
-            <div class="fp-buttons" style="margin-top:0"><button @click="cool_lived_in">Cool bedrooms and living rooms</button><button v-if="units.length" @click="cool_none">None</button></div>
-            <div class="fp-grid2">
-              <div class="fp-field"><label>Cool rooms to</label><div class="fp-unit"><input type="number" step="0.5" min="18" max="30" aria-label="Temperature of all cooled rooms" :value="cool_to" @change="set_cool_to($event)"><span>°C</span></div></div>
-            </div>
+            <summary>Room use and heating <small>{{ rooms.length }} rooms</small></summary>
+            <p class="fp-muted">How a room is used sets the heat from people and appliances in it, cooled or not.</p>
             <table class="fp-table cp-rooms">
-              <tr><th>Cool</th><th>Room</th><th>Used as</th><th class="num">Air at °C</th><th></th></tr>
-              <tr v-for="r in rooms" :key="r.id">
-                <td><input type="checkbox" :checked="!!room_set(r).cooled" :aria-label="'Cool '+q.names[r.id]" @change="set_cooled(r, $event.target.checked)"></td><td>{{ q.names[r.id] }}</td>
-                <td><select :value="q.uses[r.id]" :aria-label="'Use of '+q.names[r.id]" @change="put(['rooms',r.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></td>
-                <td class="num"><input v-if="room_set(r).cooled" type="number" step="0.5" min="18" max="30" :class="{'cp-follows': !own_setpoint(r)}" :aria-label="'Temperature of '+q.names[r.id]" :value="room_set(r).setpoint || cool_to" @change="set_setpoint(r, $event)"></td>
-                <td class="fp-x-cell"><button v-if="own_setpoint(r)" class="fp-x" :title="'Back to '+cool_to+' °C, as the other rooms'" :aria-label="q.names[r.id]+' back to the temperature of all rooms'" @click="clear_setpoint(r)">×</button></td>
-              </tr>
+              <tr><th>Room</th><th>Used as</th></tr>
+              <tr v-for="r in rooms" :key="r.id"><td>{{ q.names[r.id] }}</td><td><select :value="q.uses[r.id]" :aria-label="'Use of '+q.names[r.id]" @change="put(['rooms',r.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></td></tr>
             </table>
             <div class="fp-grid2" style="margin-top:12px" v-if="q.input.heating.thermostat">
               <div class="fp-field"><label>Heating thermostat in</label><select :value="q.input.heating.thermostat" @change="put(['heating','thermostat'], $event.target.value)"><option v-for="r in rooms" :key="r.id" :value="r.id">{{ q.names[r.id] }}</option></select></div>
               <div class="fp-field"><label>Heats it to</label><div class="fp-unit"><input type="number" step="0.5" min="10" max="25" :value="q.input.heating.setpoint" @change="set_heating_to($event)"><span>°C</span></div></div>
             </div>
             <p class="fp-muted">Heating and cooling never run together. Heating runs only while this room is below its setting, and is off above {{ q.input.heating.off_above }} °C outdoors and for a day after any cooling.</p>
-            <p class="fp-muted">To hold one room at another temperature, change it in the list. Each room is given all the cooling it needs, to find its load. Fan coils are under the next heading.</p>
           </details>
 
-          <details class="fp-section" v-if="q && units.length" :open="store.open.units" @toggle="store.open.units=$event.target.open">
-            <summary>Fan coils and heat pump <small>{{ unit_summary }}</small></summary>
-            <p v-if="!sized" class="fp-muted">Shown once build-up and surroundings are set.</p>
-            <template v-else-if="sizing">
+          <details class="fp-section" v-if="q" :open="store.open.units" @toggle="store.open.units=$event.target.open">
+            <summary>Cooling <small>{{ units.length ? unit_summary : 'no rooms cooled' }}</small></summary>
+            <div class="cp-row">
+              <div class="fp-field"><label>Cool rooms to</label><div class="fp-unit"><input type="number" step="0.5" min="18" max="30" aria-label="Temperature of all cooled rooms" :value="cool_to" @change="set_cool_to($event)"><span>°C</span></div></div>
+              <button @click="cool_lived_in">Cool bedrooms and living rooms</button><button v-if="units.length" @click="cool_none">None</button>
+            </div>
+            <table class="fp-table cp-rooms cp-units">
+              <tr><th>Cool</th><th class="num" title="The air is held at this. Leave it empty to follow the house">Air at °C</th><th class="num" title="Load with the margin, and the size of fan coil that gives it with this water">Needs</th><th title="Its fan speed, and what it gives at the room's set temperature">Fan coil</th><th class="num" title="Warmest the air gets with these fan coils, and hours it is more than half a degree over its setting">Air reaches</th></tr>
+              <tr v-for="r in cooling_rows" :key="r.id">
+                <td><label class="cp-tick"><input type="checkbox" :checked="r.cooled" @change="set_cooled(r.room, $event.target.checked)"><span>{{ r.name }}</span></label></td>
+                <td class="num"><template v-if="r.cooled"><input type="number" step="0.5" min="18" max="30" :class="{'cp-follows': !own_setpoint(r.room)}" :aria-label="'Temperature of '+r.name" :value="room_set(r.room).setpoint || cool_to" @change="set_setpoint(r.room, $event)"><br v-if="own_setpoint(r.room)"><button v-if="own_setpoint(r.room)" class="fp-link cp-coil" :title="'Back to '+cool_to+' °C, as the other rooms'" :aria-label="r.name+' back to the temperature of all rooms'" @click="clear_setpoint(r.room)">reset</button></template></td>
+                <td class="num"><template v-if="r.unit"><b>{{ fmt(r.unit.need) }} W</b><br><small class="fp-muted">{{ r.unit.want===null ? 'water too warm' : r.unit.want.toFixed(0)+' W/K' }}</small></template><template v-else-if="r.cooled">–</template></td>
+                <td>
+                  <template v-if="r.cooled">
+                    <div v-for="c in r.coils" :key="c.id" class="cp-coil-row"><select :value="c.speed || 'low'" :aria-label="'Fan speed in '+r.name" :title="c.name" @change="set_speed(c, $event.target.value)"><option v-for="s in SPEEDS" :key="s" :value="s" :title="fmt((c.wk || {})[s] || 0)+' W/K'">{{ s }}</option></select><button class="fp-x" :aria-label="'Remove the fan coil from '+r.name" title="Remove from the room" @click="remove_coil(r.id, c)">×</button></div>
+                    <small :class="r.unit.has<r.unit.need ? 'cp-hot' : 'fp-muted'" v-if="r.unit && r.unit.wk">{{ fmt(r.unit.has) }} W, {{ fmt(r.unit.wk) }} W/K</small>
+                    <template v-if="!r.coils.length"><button class="fp-link cp-coil" @click="$emit('coil', r.id)">+ Fan coil</button><br v-if="with_units"><small v-if="with_units" class="cp-hot">none in this room</small></template>
+                  </template>
+                  <small v-else-if="r.coils.length" class="fp-muted">for heating only</small>
+                </td>
+                <td class="num"><template v-if="r.reaches!==null"><component :is="r.cooled ? 'b' : 'span'" :class="{'cp-hot': r.over>0}">{{ r.reaches.toFixed(1) }} °C</component><template v-if="r.over"><br><small class="fp-muted">{{ r.over }} h over</small></template></template><template v-else>–</template></td>
+              </tr>
+            </table>
+            <p v-if="units.length && !sized" class="fp-muted">What rooms need is shown once build-up and surroundings are set.</p>
+            <p v-else-if="units.length && !sizing" class="fp-muted">Calculating…</p>
+            <template v-if="units.length && sized && sizing">
+            <p class="fp-muted">These are the fan coils on the floor plan: adding or removing one here does the same there, and it counts for heating too. Click one on the plan for its size. It gives its W/K times the difference between the room and the water, {{ q.design.system.water.toFixed(1) }} °C on average: more if the room gets warmer, less with warmer water. That W/K is from heating, so it is a first estimate for cooling.</p>
+
+            <div class="cp-sub">Water and margin</div>
             <div class="fp-grid3">
               <div class="fp-field"><label>Water flow</label><div class="fp-unit"><input type="number" min="4" max="24" step="1" :value="sys.flow" @change="set_system('flow', $event.target.value, 4, 24)"><span>°C</span></div></div>
               <div class="fp-field"><label>Water return</label><div class="fp-unit"><input type="number" min="5" max="25" step="1" :value="sys.back" @change="set_system('back', $event.target.value, 5, 25)"><span>°C</span></div></div>
@@ -637,21 +645,6 @@ var cooling_panel = (function() {
             </div>
             <div class="fp-field"><label>Size on</label><select :value="sys.basis" @change="put(['system','basis'], $event.target.value=='peak' ? undefined : $event.target.value)"><option value="peak">The highest hour of the year</option><option value="ten">The load passed for 10 hours of the year</option></select></div>
             <p v-if="sys.back<sys.flow" class="fp-warning">In cooling, water comes back warmer than it went out.</p>
-
-            <table class="fp-table cp-rooms cp-units">
-              <tr><th>Room</th><th class="num" title="Load with the margin, and the size of fan coil that gives it with this water">Needs</th><th>Fan coils</th><th class="num" title="Warmest the air gets with these fan coils, and hours it is more than half a degree over its setting">Air reaches</th></tr>
-              <tr v-for="u in sizing.rooms" :key="u.id">
-                <td>{{ u.name }}</td>
-                <td class="num"><b>{{ fmt(u.need) }} W</b><br><small class="fp-muted">{{ u.want===null ? 'water too warm' : u.want.toFixed(0)+' W/K' }}</small></td>
-                <td>
-                  <div v-for="c in coils_in(u.id)" :key="c.id" class="cp-coil-row"><select :value="c.speed || 'low'" :aria-label="'Fan speed in '+u.name" :title="c.name" @change="set_speed(c, $event.target.value)"><option v-for="s in SPEEDS" :key="s" :value="s">{{ s }}, {{ fmt((c.wk || {})[s] || 0) }} W/K</option></select><button class="fp-x" :aria-label="'Remove the fan coil from '+u.name" title="Remove from the room" @click="remove_coil(u.id, c)">×</button></div>
-                  <small :class="u.has<u.need ? 'cp-hot' : 'fp-muted'" v-if="u.wk">gives {{ fmt(u.has) }} W</small>
-                  <button v-else class="fp-link cp-coil" @click="$emit('coil', u.id)">+ Fan coil</button>
-                </td>
-                <td class="num"><template v-if="u.reaches!==null"><b :class="{'cp-hot': u.over>0}">{{ u.reaches.toFixed(1) }} °C</b><br><small class="fp-muted">{{ u.over ? u.over+' h over' : 'holds '+u.setpoint+' °C' }}</small></template><template v-else>–</template></td>
-              </tr>
-            </table>
-            <p class="fp-muted">These are the fan coils on the floor plan: adding or removing one here does the same there, and it counts for heating too. Click one on the plan for its size. It gives its W/K times the difference between the room and the water, {{ q.design.system.water.toFixed(1) }} °C on average: more if the room gets warmer, less with warmer water. That W/K is from heating, so it is a first estimate for cooling. Rooms with none are cooled only through doors and walls.</p>
 
             <div class="cp-sub">Heat pump</div>
             <div class="fp-stats">
@@ -665,7 +658,6 @@ var cooling_panel = (function() {
             <p class="fp-muted">At {{ sys.flow }} °C flow, on the hottest days: heat pumps give less as it gets hotter. One fifth of the cooling is taken to go into drying the air, so it is not seen in the rooms.</p>
             <p v-for="w in unit_warnings" :key="w" class="fp-warn">{{ w }}</p>
             </template>
-            <p v-else class="fp-muted">Calculating…</p>
           </details>
 
           <details class="fp-section" v-if="q" :open="store.open.checks" @toggle="store.open.checks=$event.target.open">
@@ -741,17 +733,18 @@ var cooling_panel = (function() {
             compass: compass,
             put: function(path, v) { put(this.plan, path, v); this.$emit("change"); },
             show_air: function(on) { store.air = on; },
-            // Results by room, hottest first: temperatures of the air, or as felt
+            // Results by room, hottest without active cooling first: temperatures of the air, or as felt
+            // peak: without active cooling. now: with all that is set, null until that is calculated. load: W to hold its setting. gives: W with what is set
             rows_in: function(air) {
                 if (!this.passive || !this.q) return [];
-                var self = this, b = this.before, fitted = {};
+                var self = this, fitted = {};
                 this.q.design.units.forEach(function(u) { fitted[u.room] = u.gives>0; });
                 function at(result, id) { return result ? result.rooms.filter(function(r) { return r.id===id; })[0] || null : null; }
                 function load(x) { return x && x.cooling_kwh>0 ? x.peak.cooling.value : null; }
                 return this.passive.rooms.map(function(p) {
-                    var a = at(self.active, p.id), c = at(self.cooled, p.id), bp = b && at(b.passive, p.id), ba = b && at(b.active, p.id);
-                    return { id: p.id, name: self.q.names[p.id] || "", peak: hottest(self.passive, p, air), hours: over(air ? p.air : p.temperature, 26), load: load(a), load_at: a && a.peak.cooling.time, kwh: a ? a.cooling_kwh : 0,
-                             cooled: c ? hottest(self.cooled, c, air).value : null, unit: fitted[p.id], gives: c && c.peak.cooling.value, before: bp ? hottest(b.passive, bp, air).value : null, load_before: load(ba) };
+                    var a = at(self.active, p.id), c = at(self.cooled, p.id), peak = hottest(self.passive, p, air);
+                    return { id: p.id, name: self.q.names[p.id] || "", peak: peak, hours: over(air ? p.air : p.temperature, 26), load: load(a), load_at: a && a.peak.cooling.time, kwh: a ? a.cooling_kwh : 0,
+                             now: c ? hottest(self.cooled, c, air) : self.units.length ? null : peak, unit: fitted[p.id], gives: c && c.peak.cooling.value };
                 }).sort(function(x, y) { return y.peak.value-x.peak.value; });
             },
             shown_in: function(rows) {
@@ -824,16 +817,10 @@ var cooling_panel = (function() {
                 if (input.cooling.units.length) jobs.push({ name: "active", input: input });
                 if (this.q.design.cooling.units.length) jobs.push({ name: "check", input: Object.assign({}, input, { cooling: this.q.design.cooling }) });
                 jobs.push({ name: "bare", input: idle(bare) });
-                if (input.cooling.units.length) jobs.push({ name: "bare active", input: bare });
                 var weather = this.weather.key+this.weather.label;
                 jobs.forEach(function(j) { j.key = weather+JSON.stringify(Object.assign({}, j.input, { weather: null })); });
                 design.run(jobs);
             },
-            keep: function() {
-                store.kept = { at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), results: { passive: store.results.passive, active: store.results.active } };
-                store.compare = "kept";
-            },
-
             // ---- overheating checks
             flag: function(key, v) { this.put(["checks", key], v ? true : undefined); },
             amount: function(r, x) { return (r.unit ? x.toFixed(1) : +x.toFixed(2))+(r.unit==="%" ? "%" : r.unit ? " "+r.unit : ""); },
@@ -983,9 +970,18 @@ var cooling_panel = (function() {
             rooms.sort(function(x, y) { return y.need-x.need; });
             return { rooms: rooms, total: total, pump: total*scale/active.settings.cooling.sensible };
         },
+        // Every heated room, in the plan's order so that rows stay put when one is ticked. unit: its row in sizing. reaches: warmest its air gets, as things are set
+        cooling_rows: function() {
+            var self = this, sizing = this.sized ? this.sizing : null, now = this.units.length ? this.cooled : this.passive;
+            return this.rooms.map(function(r) {
+                var cooled = !!self.room_set(r).cooled, unit = cooled && sizing && sizing.rooms.filter(function(u) { return u.id===r.id; })[0] || null;
+                var at = (!cooled || self.with_units) && now && now.rooms.filter(function(x) { return x.id===r.id; })[0];
+                return { id: r.id, room: r, name: self.q.names[r.id], cooled: cooled, unit: unit, coils: self.coils_in(r.id), reaches: at ? hottest(now, at, true).value : null, over: unit ? unit.over : 0 };
+            });
+        },
         unit_summary: function() {
             if (!this.sized || !this.sizing) return "";
-            if (!this.q.design.cooling.units.length) return "none yet";
+            if (!this.q.design.cooling.units.length) return "no fan coils yet";
             var bad = this.sizing.rooms.filter(function(u) { return u.over>0 || u.reaches===null; }).length;
             return store.results.check ? bad ? bad+" of "+this.sizing.rooms.length+" rooms not held" : "every room held" : "";
         },
@@ -993,7 +989,7 @@ var cooling_panel = (function() {
             var out = [], q = this.q, s = this.sys, z = this.sizing, check = store.results.check, weather = this.weather;
             if (!z) return out;
             var none = z.rooms.filter(function(u) { return !(u.has>0); });
-            if (none.length && none.length<z.rooms.length) out.push("No fan coil in "+none.map(function(u) { return u.name; }).join(", ")+". Cooling for "+(none.length>1 ? "them" : "it")+" comes only from next door.");
+            if (none.length && none.length<z.rooms.length) out.push("No fan coil in "+none.map(function(u) { return u.name; }).join(", ")+". Cooling for "+(none.length>1 ? "them" : "it")+" comes only from next door. What rooms need is worked out as if "+(none.length>1 ? "they were" : "it was")+" held too, so rooms beside "+(none.length>1 ? "them" : "it")+" may need a little more than shown.");
             if (s.pump && s.pump<z.pump) out.push("The heat pump gives "+(s.pump/1000).toFixed(1)+" kW, less than the "+(z.pump/1000).toFixed(1)+" kW that the house needs with the margin.");
             if (check && z.rooms.some(function(u) { return u.over>0 && u.has>=u.need; })) out.push(s.hot_water ? "A room with a large enough fan coil still goes over: the stop for hot water, or the heat pump, is why." : "A room with a large enough fan coil still goes over, as the heat pump is short or rooms next door have none.");
             // condensation: a surface at the flow temperature, against the dew point of the air coming in from outdoors

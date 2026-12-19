@@ -173,7 +173,7 @@ How it works:
 
 - **What is selected on the plan is set at the top of the tab.** Settings of the house are below, and windows with none of their own follow them. Glass, opening and shades can be copied to all windows; overhangs and surroundings cannot.
 - **Loads are hidden until every build-up and the surroundings are set**, for the reason found in stage 2. Temperatures are shown before that.
-- **Each change runs the year again in a worker**, up to four times: with and without cooling, and the same with no shades and all windows shut, to compare with. Results can also be kept, to compare with later changes.
+- **Each change runs the year again in a worker**, up to four times: without cooling, with every cooled room held, with the fan coils on the plan, and with no shades and all windows shut, for the report. The results at the top are with all that is set in place, fan coils too. Comparing with no shades, or with results kept from before, was in the tab at first and was taken out to keep it simple.
 - **The plan is coloured by each room's hottest hour** while the tab is open. The tab hands the page a value and a text for each room, so the page knows nothing of cooling.
 - **Weather is asked for only when the button is pressed.** The last year fetched is kept in the browser. Files opened by the user are not kept.
 - **Hooks in `floorplan.js`:** where `cooling` is used. Besides the tab, they keep settings with a construction that is renamed, and with rooflights when one before them in the list is removed.
@@ -201,6 +201,7 @@ Loads for each room, then units: fan coils from their W/K, water temperature, he
 - **A unit's output follows the room and the water.** It was fixed at first at that for the room's setting. The plan and chart show rooms with the units entered, or held at their settings while there are none.
 - **Margin starts at 20%.** Peak cooling was up to 9% from the average of the ASHRAE programs, and room loads up to 16% from the prototype (one room more) with build-up and surroundings entered.
 - **Fan coils are those on the plan for heating**, at their fan speed there. They are the only source: sizes could at first be typed over them in the tab, which hid what a room really had.
+- **One table for cooling:** each room's tick, set temperature, need, fan coil and the temperature it reaches. The tick is kept apart from having a fan coil, as the need has to be known before one is chosen, and a fan coil may be for heating only.
 
 Not there yet: makers' cooling tables, heat pump output that changes with the weather, and extra checks for a stop longer than the choices offered.
 

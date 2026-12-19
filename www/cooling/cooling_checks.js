@@ -258,7 +258,7 @@ var cooling_checks = (function() {
     function cases(q, set) {
         set = set || {};
         var home = rooms_of(q, set), list = [];
-        if (!home.bedrooms) throw new Error("TM59 needs to know which rooms are bedrooms. Set how rooms are used, under \"Rooms to cool\"");
+        if (!home.bedrooms) throw new Error("TM59 needs to know which rooms are bedrooms. Set how rooms are used, under \"Room use and heating\"");
         if (!q.input.weather || q.input.weather.T.length<8760) throw new Error("TM59 needs the weather of a whole year");
         var blinds = q.input.windows.some(function(w) { return w.measures.some(P.is_inside); }), nights = set.nights!==false, way = set.nation==="england" ? "england" : "wales";
         list.push(build(q, set, { id: way, title: TITLES[way], way: way, edition: 2017, nights: nights, strict: way==="wales" || !!set.vulnerable,       // Wales 1.13
