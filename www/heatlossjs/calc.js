@@ -276,9 +276,9 @@ function fan_coil_wk(rad) {
     return 1*(rad.wk || {})[rad.speed || "low"] || 0;
 }
 
-// A new fan coil. The example is an Olimpia Splendid Bi2 Smart S1 SL 600, from its 45/40 C ratings
+// A new fan coil. The example is an Olimpia Splendid Bi2 Smart S1 SL 600, from its 45/40 C ratings. fan: W
 function default_fan_coil() {
-    return { name: "Fan coil 1159x579", model: "fancoil", speed: "low", wk: { low: 64.9, medium: 95.1, high: 115.6 } };
+    return { name: "Fan coil 1159x579", model: "fancoil", speed: "low", wk: { low: 64.9, medium: 95.1, high: 115.6 }, fan: { low: 7, medium: 11, high: 20 } };
 }
 
 // =========================================

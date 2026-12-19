@@ -4,8 +4,9 @@
 // read(plan, weather): { input, design, names, uses, types, leaks, assumed, notes }. plan: from plan_file.read(), and not changed
 //   leaks:   { room id: air changes an hour from the air test }, part of its infiltration
 //   input:   for cooling_model.run(), with cooling that has no limit, to find the loads
-//   design:  { units: [{ room, setpoint, wk: W/K of its fan coils on the plan, gives: W at the setpoint }], system, cooling }
+//   design:  { units: [{ room, setpoint, wk: W/K of its fan coils on the plan, gives: W at the setpoint, fans: [{ id, power: W }] }], system, cooling }
 //            cooling: to put in input.cooling to check the units on the plan. Rooms with no unit are left without
+//   fans:    { fan coil id: { id, power: W, typical } }, the fan it has or shares, in heated rooms
 //   names:   { room id: name }
 //   uses:    { room id: use }
 //   types:   { element type that stores heat: kind, as in house.build }
@@ -47,6 +48,7 @@ var cooling_plan = (function() {
         bedroom_doors: [7, 22]      // hours that doors of bedrooms and bathrooms stand open. Others always do
     };
     var SETPOINT = 25;
+    var FAN = 30;                   // W of a fan coil's fan, where not entered
     var SYSTEM = { flow: 10, back: 15, pump: null, hot_water: null, margin: 0.2, basis: "peak" };
     var STAIRS = 3;                 // m2 of opening round a flight of stairs
     var WIND_EXPOSURE = 0.07;       // infiltration through the year over that at 50 Pa, as PHPP
@@ -442,6 +444,7 @@ var cooling_plan = (function() {
 
         // ---- cooling, and what is under the floor
         var units = [], design = [], system = Object.assign({}, SYSTEM, c.system), water = (system.flow+system.back)/2, house_set = house_setpoint(c);
+        var fan_of = fans_of(all.map(function(r) { return by_id[r.id]; }));
         all.forEach(function(r) {
             var s = set.rooms[r.id] || {};
             if (!s.cooled) return;
@@ -449,7 +452,8 @@ var cooling_plan = (function() {
             units.push({ room: r.id, setpoint: s.setpoint>0 ? 1*s.setpoint : house_set });
             // what its fan coils take from the air: W/K as entered for heating, over the difference between room and water
             var setpoint = units[units.length-1].setpoint, coils = by_id[r.id].radiators.reduce(function(sum, q) { return sum + (q.model==="fancoil" ? 1*(q.wk || {})[q.speed || "low"] || 0 : 0); }, 0);
-            design.push({ room: r.id, setpoint: setpoint, wk: coils, gives: coils*Math.max(0, setpoint-water) });
+            design.push({ room: r.id, setpoint: setpoint, wk: coils, gives: coils*Math.max(0, setpoint-water),
+                          fans: by_id[r.id].radiators.filter(function(q) { return q.model==="fancoil"; }).map(function(q) { return fan_of[q.id]; }) });
         });
         var heating = Object.assign({}, HEATING), caller = thermostat_room(list, uses, (c.heating || {}).thermostat);
         if (caller) {
@@ -471,10 +475,25 @@ var cooling_plan = (function() {
                      ventilation: { recovery: en ? Math.min(1, Math.max(0, (1*vent.heat_recovery || 0)/100)) : 0, transfers: transfers },
                      heating: heating, cooling: Object.assign({ units: units }, c.cooling) },
             design: { units: design, system: Object.assign({ water: water }, system),
-                      cooling: Object.assign({ units: design.filter(function(u) { return u.gives>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, wk: u.wk, water: water }; }) },
+                      cooling: Object.assign({ units: design.filter(function(u) { return u.gives>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, wk: u.wk, water: water, fans: u.fans }; }) },
                                              c.cooling, { pump: system.pump>0 ? 1*system.pump : null, blocked_hours: system.hot_water }) },
-            names: a.names, uses: uses, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
+            fans: fan_of, names: a.names, uses: uses, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
+    }
+
+    // The fan of each fan coil, at its speed: { coil id: { id, power: W, typical: true if not entered } }. Outlets of one ducted unit,
+    // with the same name in `unit`, share a fan: it takes the most entered for any of them
+    function fans_of(rooms) {
+        var fans = {}, out = {};
+        rooms.forEach(function(r) {
+            r.radiators.forEach(function(q) {
+                if (q.model!=="fancoil") return;
+                var id = q.unit ? "unit "+q.unit : q.id, w = (q.fan || {})[q.speed || "low"], f = fans[id] = fans[id] || { id: id, power: FAN, typical: true };
+                if (w!==undefined && w!==null && w!=="" && 1*w>=0) { f.power = f.typical ? 1*w : Math.max(f.power, 1*w); f.typical = false; }
+                out[q.id] = f;
+            });
+        });
+        return out;
     }
 
     // Flows between rooms that carry supplied air to where it is taken out, shared among ways by the size of their gaps.
@@ -501,7 +520,7 @@ var cooling_plan = (function() {
         }).filter(function(t) { return t.flow>0.01; });
     }
 
-    return { read: read, house_setpoint: house_setpoint, guess_use: guess_use, is_inside: is_inside, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
+    return { read: read, house_setpoint: house_setpoint, guess_use: guess_use, is_inside: is_inside, typical_gains: typical_gains, layers_for: layers_for, FAN: FAN, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
 })();
 
 if (typeof module!=="undefined" && module.exports) module.exports = cooling_plan;

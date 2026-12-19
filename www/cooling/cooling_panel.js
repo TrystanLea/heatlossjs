@@ -419,6 +419,11 @@ var cooling_panel = (function() {
                 var s = this.selected, r = s && s.kind==="radiator" ? this.plan.rooms.filter(function(r) { return r.id===s.room; })[0] : null, rad = r && r.radiators.filter(function(q) { return q.id===s.id; })[0];
                 return rad ? { room: r, rad: rad } : null;
             },
+            emitter_fan: function() { var e = this.emitter; return e && this.q && this.q.fans[e.rad.id] || { power: cooling_plan.FAN, typical: true }; },
+            emitter_shares: function() {
+                var e = this.emitter, n = e ? M.same_unit(this.plan, e.rad).length-1 : 0;
+                return n ? n+" other outlet"+(n>1 ? "s" : "")+" of "+e.rad.unit : "";
+            },
             opening: function() { var s = this.selected; return s && s.kind==="opening" ? this.plan.openings.filter(function(o) { return o.id===s.id; })[0] || null : null; },
             opening_win: function() { var o = this.opening; return o && this.q ? this.q.input.windows.filter(function(w) { return w.id===o.id; })[0] || null : null; },
             has_roof: function() { var r = this.room; return !!(r && this.q && this.q.input.elements.some(function(e) { return e.a===r.id && e.type==="roof" && e.b==="air"; })); },
@@ -490,7 +495,10 @@ var cooling_panel = (function() {
               <div class="fp-grid2">
                 <div class="fp-field"><label>Fan speed</label><select :value="emitter.rad.speed || 'low'" @change="set_speed(emitter.rad, $event.target.value)"><option v-for="s in SPEEDS" :key="s">{{ s }}</option></select></div>
                 <div class="fp-field"><label>Output at that speed</label><div class="fp-unit"><input type="number" min="0" step="0.1" :value="(emitter.rad.wk || {})[emitter.rad.speed || 'low']" @change="set_coil(emitter.rad, $event.target.value)"><span>W/K</span></div></div>
+                <div class="fp-field"><label>Fan power at that speed</label><div class="fp-unit"><input type="number" min="0" step="1" :placeholder="emitter_fan.power+(emitter_fan.typical ? ', typical' : '')" :value="(emitter.rad.fan || {})[emitter.rad.speed || 'low']" @change="set_fan(emitter.rad, $event.target.value)"><span>W</span></div></div>
+                <div class="fp-field"><label>Ducted unit</label><input type="text" placeholder="its own" title="Give the outlets of one ducted unit the same name here. They then share its fan and speed" :value="emitter.rad.unit" @change="set_unit(emitter.rad, $event.target.value)"></div>
               </div>
+              <p class="fp-muted" v-if="emitter_shares">Shares its fan with {{ emitter_shares }}. Output is for this outlet, fan power for the whole unit.</p>
               <p class="fp-muted" v-if="!room_set(emitter.room).cooled">This room is not set to be cooled, so it is used only for heating.</p>
               <div class="fp-buttons"><button @click="remove_coil(emitter.room.id, emitter.rad)">Remove</button></div>
             </template>
@@ -656,6 +664,7 @@ var cooling_panel = (function() {
               <div class="fp-field"><label>Stops for hot water</label><select :value="hot_water" @change="set_hot_water($event.target.value)"><option value="">Not in hot weather</option><option v-for="t in HOT_WATER" :key="t[0]" :value="t[0]">{{ t[1] }}</option><option v-if="hot_water=='own'" value="own">As set in the file</option></select></div>
             </div>
             <p class="fp-muted">At {{ sys.flow }} °C flow, on the hottest days: heat pumps give less as it gets hotter. One fifth of the cooling is taken to go into drying the air, so it is not seen in the rooms.</p>
+            <p v-if="fan_note" class="fp-muted">{{ fan_note }}</p>
             <p v-for="w in unit_warnings" :key="w" class="fp-warn">{{ w }}</p>
             </template>
           </details>
@@ -860,7 +869,23 @@ var cooling_panel = (function() {
             // ---- units
             set_system: function(key, v, low, high) { this.put(["system", key], v==="" ? undefined : Math.min(high, Math.max(low, 1*v))); this.$forceUpdate(); },
             coils_in: function(id) { return this.plan.rooms.filter(function(r) { return r.id===id; })[0].radiators.filter(function(q) { return q.model==="fancoil"; }); },
-            set_speed: function(coil, v) { coil.speed = v; this.$emit("change"); },
+            set_speed: function(coil, v) { M.same_unit(this.plan, coil).forEach(function(q) { q.speed = v; }); this.$emit("change"); },
+            set_fan: function(coil, v) {        // of the whole unit, so all its outlets get it. Empty for a typical one
+                var speed = coil.speed || "low";
+                M.same_unit(this.plan, coil).forEach(function(q) {
+                    var fan = Object.assign({}, q.fan);
+                    if (v==="") delete fan[speed]; else fan[speed] = Math.max(0, 1*v || 0);
+                    if (Object.keys(fan).length) q.fan = fan; else delete q.fan;
+                });
+                this.$emit("change");
+            },
+            set_unit: function(coil, v) {       // joining a unit takes its speed and fan
+                v = v.trim();
+                if (v) coil.unit = v; else delete coil.unit;
+                var other = M.same_unit(this.plan, coil).filter(function(q) { return q!==coil; })[0];
+                if (other) { coil.speed = other.speed; if (other.fan) coil.fan = Object.assign({}, other.fan); else delete coil.fan; }
+                this.$emit("change");
+            },
             set_coil: function(coil, v) { if (!coil.wk) coil.wk = {}; coil.wk[coil.speed || "low"] = Math.max(0, 1*v || 0); this.$emit("change"); },
             remove_coil: function(id, coil) {
                 this.plan.rooms.forEach(function(r) { if (r.id===id) r.radiators.splice(r.radiators.indexOf(coil), 1); });
@@ -978,6 +1003,15 @@ var cooling_panel = (function() {
                 var at = (!cooled || self.with_units) && now && now.rooms.filter(function(x) { return x.id===r.id; })[0];
                 return { id: r.id, room: r, name: self.q.names[r.id], cooled: cooled, unit: unit, coils: self.coils_in(r.id), reaches: at ? hottest(now, at, true).value : null, over: unit ? unit.over : 0 };
             });
+        },
+        // What the fans take, each counted once
+        fan_note: function() {
+            var check = store.results.check, seen = {}, watts = 0, typical = 0;
+            if (!check || !this.q.design.cooling.units.length) return "";
+            this.q.design.cooling.units.forEach(function(u) { u.fans.forEach(function(f) { if (!seen[f.id]) { seen[f.id] = true; watts += f.power; if (f.typical) typical++; } }); });
+            var n = Object.keys(seen).length;
+            return (n>1 ? "The "+n+" fans take " : "The fan takes ")+Math.round(watts)+" W"+(n>1 ? " together" : "")+" at "+(n>1 ? "their" : "its")+" speed on the plan, "+check.fan_electricity.toFixed(1)+" kWh in the year for cooling."+
+                (typical ? " "+(typical===n ? "That is" : typical+" of them "+(typical>1 ? "are" : "is"))+" taken as a typical "+cooling_plan.FAN+" W each: click a fan coil on the plan to enter its own." : "");
         },
         unit_summary: function() {
             if (!this.sized || !this.sizing) return "";

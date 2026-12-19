@@ -2039,10 +2039,15 @@ var app = Vue.createApp({
             if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
             return rad;
         },
+        // the outlets of a ducted unit have one fan, so one speed
+        set_fan_speed: function(rad) {
+            M.same_unit(this.plan, rad).forEach(function(q) { q.speed = rad.speed; });
+            this.commit();
+        },
         add_fan_coil: function(r) {
             var last = r.radiators.filter(function(q) { return q.model=='fancoil'; }).pop();
             var rad = last ? M.clone(last) : default_fan_coil();
-            delete rad.place;
+            delete rad.place; delete rad.unit;
             rad.id = "q"+(this.plan.next_id++);
             if (!(rad.length>0)) rad.length = M.radiator_length(rad.name);
             r.radiators.push(rad);

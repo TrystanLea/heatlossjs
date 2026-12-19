@@ -46,7 +46,7 @@
 //            below: runs when the last day outdoors averaged less. off_above: and while it is no warmer than this outdoors
 //            thermostat: the room that calls for heat for the whole house, or null for one in each room
 //            rest: hours with no heating after any cooling
-//   cooling: { units: [{ room, limit, wk, water, setpoint }], pump, sensible, eer, fan, months, blocked_hours }
+//   cooling: { units: [{ room, limit, wk, water, setpoint, fans: [{ id, power }] }], pump, sensible, eer, fan, months, blocked_hours }
 //   glazing, options: see DEFAULTS
 // }
 var cooling_model = (function() {
@@ -68,7 +68,8 @@ var cooling_model = (function() {
         heating: { setpoint: 20, below: 14, off_above: null, thermostat: null, rest: 0 },
         // sensible: share of the cooling that cools the air, the rest dries it. eer: cooling over electricity
         // wk: W a unit takes for each degree that its room's air is above its water, which is at `water` C. Or limit, or both
-        // fan: W for each unit. limit: W that its unit takes from a room's air. pump: W in all, drying too. Null for no limit
+        // fan: W for each unit that has no list of its fans. fans: power in W, and rooms served by one fan give it the same id, so that it counts once
+        // limit: W that its unit takes from a room's air. pump: W in all, drying too. Null for no limit
         // A pump that is short gives every room the same, but none more than it needs. months: [first, last], null for all year
         cooling: { units: [], pump: null, sensible: 0.8, eer: 4, fan: 30, months: null, blocked_hours: null },
         glazing: {
@@ -449,7 +450,8 @@ var cooling_model = (function() {
             else fail("Link "+l.a+" to "+l.b+" has an unknown kind");
         });
         seen = {};
-        set.cooling.units.forEach(function(u) { unique(seen, u.room, "Cooling unit in"); room(u.room, "Cooling unit"); number(u.setpoint, "Cooling set temperature for "+u.room); if (u.wk) { number(u.wk, "Cooling unit's W/K in "+u.room); number(u.water, "Cooling water in "+u.room); } });
+        set.cooling.units.forEach(function(u) { unique(seen, u.room, "Cooling unit in"); room(u.room, "Cooling unit"); number(u.setpoint, "Cooling set temperature for "+u.room); if (u.wk) { number(u.wk, "Cooling unit's W/K in "+u.room); number(u.water, "Cooling water in "+u.room); }
+            (u.fans || []).forEach(function(f) { number(f.power, "Fan power in "+u.room); }); });
         if (set.heating && set.heating.thermostat!==null) room(set.heating.thermostat, "Heating thermostat");
         var flows = {};
         input.rooms.forEach(function(r) { flows[r.id] = (r.supply || 0) - (r.extract || 0); });
@@ -557,7 +559,17 @@ var cooling_model = (function() {
         var hours = w.n/STEPS;
         function by_room() { return rooms.map(function() { return new Float32Array(hours); }); }
         var out = { felt: by_room(), air: by_room(), heating: by_room(), cooling: by_room(), total_heating: new Float64Array(hours), total_cooling: new Float64Array(hours) };
-        var total = { sun: 0, gains: 0, heating: 0, cooling: 0, windows: 0, fabric: 0, ventilation: 0 }, electricity = 0;
+        var total = { sun: 0, gains: 0, heating: 0, cooling: 0, windows: 0, fabric: 0, ventilation: 0 }, electricity = 0, fan_energy = 0;
+        // W of the fans that run while these rooms are cooled, each fan once
+        function fan_power(cold) {
+            var watts = 0, seen = {};
+            set.cooling.units.forEach(function(u) {
+                if (!(cold[ix[u.room]]>0)) return;
+                if (!u.fans) { watts += set.cooling.fan; return; }
+                u.fans.forEach(function(f) { watts += max(0, f.power-(seen[f.id] || 0)); seen[f.id] = max(f.power, seen[f.id] || 0); });
+            });
+            return watts;
+        }
         var open_hours = new Float64Array(N), fresh = new Float64Array(N);
 
         // ---- state
@@ -787,7 +799,9 @@ var cooling_model = (function() {
                 if (all>0) cooled_at = k;
                 if (real && all>0) {
                     total.cooling += all*DT; out.total_cooling[hour] += all/STEPS;
-                    electricity += (all/set.cooling.sensible/set.cooling.eer + set.cooling.fan*cold_air.filter(function(x) { return x>0; }).length)*DT;
+                    var fans = fan_power(cold_air);
+                    fan_energy += fans*DT;
+                    electricity += (all/set.cooling.sensible/set.cooling.eer + fans)*DT;
                     units.forEach(function(r) { out.cooling[r][hour] += cold_air[r]/STEPS; });
                 }
             }
@@ -839,6 +853,7 @@ var cooling_model = (function() {
             peak: { heating: peak(out.total_heating), cooling: peak(out.total_cooling) },
             totals: total,                              // kWh
             electricity: electricity/3.6e6,             // kWh for cooling, with fans
+            fan_electricity: fan_energy/3.6e6,          // kWh of that for fans
             settings: set,
             notes: notes
         };

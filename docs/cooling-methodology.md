@@ -106,6 +106,8 @@ Two sets are needed, and results must say which was used:
 
 A unit holds its room's air at the thermostat, up to what it can give. A fan coil that cannot hold its room runs flat out, and gives its W/K times the difference between the room's air and the mean water temperature, solved together with the room. If the heat pump cannot supply them all, every room gets the same, but none more than it needs. Cooling never runs while any room is heated, and stops while hot water is made. Rooms with no coil are cooled only by air from their neighbours.
 
+A fan takes its power, 30 W where none is entered, whenever its room is cooled. The outlets of a ducted unit share one fan, which counts once while any of them cools. Each outlet still holds its own room, as if it had a damper and thermostat: a ducted unit with one thermostat holds rooms less evenly than shown.
+
 Heating is run by one thermostat, in the living room at 20 °C unless set otherwise. While it calls, every heated room is held at its temperature on the plan; otherwise none is heated. Heating is also off when the last day averaged 14 °C or more outdoors, whenever it is above 15 °C outdoors, and for 24 hours after any cooling. A house can still be heated before dawn and cooled that afternoon: in the near-passivhaus example, cooled to 23 °C in 2022 weather, this happened on a few days of the year. With a thermostat in every room it was 42, and a few watts in a bathroom kept cooling off while other rooms overheated.
 
 For design, HeatLossJS runs in two passes:

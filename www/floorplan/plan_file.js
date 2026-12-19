@@ -142,7 +142,7 @@ var plan_file = (function() {
                 var old = r.radiators;
                 r.radiators = (cr.radiators||[]).map(function(rad, i) {
                     var q = { name: rad.name, heat50k: rad.heat50k, model: rad.model, m: rad.m, c: rad.c };
-                    if (rad.model=='fancoil') { delete q.heat50k; q.speed = rad.speed; q.wk = rad.wk; }
+                    if (rad.model=='fancoil') { delete q.heat50k; q.speed = rad.speed; q.wk = rad.wk; ['fan','unit'].forEach(function(k) { if (rad[k]!==undefined) q[k] = rad[k]; }); }
                     if (old[i]) { q.id = old[i].id; q.length = old[i].length; if (old[i].place) q.place = old[i].place; }
                     return q;
                 });

@@ -397,6 +397,12 @@ var floorplan_model = (function () {
         return c;
     }
 
+    // The fan coils that share a fan with this one: the outlets of a ducted unit, which have its name in `unit`. At least itself
+    function same_unit(plan, rad) {
+        if (!rad.unit) return [rad];
+        return plan.rooms.reduce(function(list, r) { return list.concat(r.radiators.filter(function(q) { return q===rad || (q.model=="fancoil" && q.unit===rad.unit); })); }, []);
+    }
+
     // Length of a radiator from a name like "Double panel 1200x600", or 1m
     function radiator_length(name) {
         var m = /(\d{3,4})\s*[x\u00d7]\s*\d{3,4}/i.exec(name||"");
@@ -1137,6 +1143,7 @@ var floorplan_model = (function () {
         radiator_spec: radiator_spec,
         radiator_edge: radiator_edge,
         radiator_places: radiator_places,
+        same_unit: same_unit,
         radiator_rect: radiator_rect,
         opening_host: opening_host,
         overhang_room: overhang_room,
