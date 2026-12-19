@@ -4,7 +4,8 @@
 // The page loads only this file. It loads the rest of the folder when the tab is first opened. Without its script
 // tag the page has no cooling tab, and all else works as before: see "cooling" in floorplan.js.
 //
-//   cooling_panel.register(app)          adds <cooling-panel :plan :selected @change @pick @paint>
+//   cooling_panel.register(app)          adds <cooling-panel :plan :selected @change @pick @paint @coil>
+//                                        coil: a fan coil is wanted in the room of this id
 //   cooling_panel.reset()                forget results, for when another plan is opened
 //   cooling_panel.type_renamed(plan, from, to), cooling_panel.extra_removed(plan, room, i)
 //                                        keep the settings in plan.cooling with what they belong to
@@ -27,6 +28,9 @@ var cooling_panel = (function() {
     var WAYS = [["shut", "Kept shut"], ["warm", "100 mm when warm"], ["fine", "Wide on fine days"], ["night", "200 mm at night when warm"], ["fine+night", "On fine days and at night"]];
     var SHADES = [["outside", "Outside blind or shutter"], ["inside", "Inside blind or curtain"], ["canopy", "Awning or sail"]];
     var TIMES = [["always", "Always", undefined], ["summer", "May to September", { months: [5, 9] }], ["warm", "Days over 20 °C", { reaches: 20 }], ["heatwave", "In heatwaves", { months: [5, 9], reaches: 22, running: 2 }]];
+
+    var HOT_WATER = [["night", "2:00 to 4:00", [2, 4]], ["day", "13:00 to 14:30", [13, 14.5]], ["evening", "18:00 to 19:30", [18, 19.5]]];
+    var OVER = 0.5;                     // K above its setting that a room's air may go before it counts as not held
 
     function clone(x) { return x===undefined ? undefined : JSON.parse(JSON.stringify(x)); }
     function same(a, b) { return JSON.stringify(a)===JSON.stringify(b); }
@@ -54,9 +58,9 @@ var cooling_panel = (function() {
         weather: null,                  // { key, label, source, summary, data }
         fetching: false, weather_error: null,
         key: null, running: false, error: null,
-        results: {},                    // by name: "passive", "active", and "bare", "bare active" for no measures
+        results: {},                    // by name: "passive", "active", "check" with the units on the plan, and "bare", "bare active" for no measures
         kept: null, compare: "bare",
-        open: { place: true, build: true, rooms: false, windows: false, assumed: false },
+        open: { place: true, build: true, rooms: false, windows: false, units: true, assumed: false },
         light: null                     // the rooflight shown
     });
     var loading = null, worker = null, request = 0;
@@ -343,8 +347,8 @@ var cooling_panel = (function() {
     var panel = {
         components: { "cooling-window": window_card, "cooling-shades": shades, "cooling-chart": chart },
         props: { plan: Object, selected: Object },      // selected: { kind: "room" or "opening", id } or null
-        emits: ["change", "pick", "paint"],
-        data: function() { return { store: store, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, place_text: null }; },
+        emits: ["change", "pick", "paint", "coil"],
+        data: function() { return { store: store, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, HOT_WATER: HOT_WATER, place_text: null }; },
         computed: {
             cooling: function() { return this.plan.cooling || {}; },
             site: function() { return this.cooling.site || {}; },
@@ -408,7 +412,7 @@ var cooling_panel = (function() {
             // text that changes when the results would
             key: function() {
                 if (!this.q || !this.placed || !this.weather) return null;
-                return this.weather.key+this.weather.label+JSON.stringify(Object.assign({}, this.q.input, { weather: null }));
+                return this.weather.key+this.weather.label+JSON.stringify(Object.assign({}, this.q.input, { weather: null }))+JSON.stringify(this.q.design.cooling);
             },
             paint: function() {
                 var out = {}, sized = this.sized;
@@ -565,7 +569,45 @@ var cooling_panel = (function() {
                 <td class="num"><input v-if="room_set(r).cooled" type="number" step="0.5" min="18" max="30" :aria-label="'Temperature of '+q.names[r.id]" :value="room_set(r).setpoint || 25" @change="set_cooled(r, $event.target.value)"></td>
               </tr>
             </table>
-            <p class="fp-muted">Each room is given all the cooling it needs, to find its load. Sizing units comes later.</p>
+            <p class="fp-muted">Each room is given all the cooling it needs, to find its load. Units are sized below.</p>
+          </details>
+
+          <details class="fp-section" v-if="q && units.length" :open="store.open.units" @toggle="store.open.units=$event.target.open">
+            <summary>Fan coils and heat pump <small>{{ unit_summary }}</small></summary>
+            <p v-if="!sized" class="fp-muted">Shown once build-up and surroundings are set.</p>
+            <template v-else-if="sizing">
+            <div class="fp-grid3">
+              <div class="fp-field"><label>Water flow</label><div class="fp-unit"><input type="number" min="4" max="24" step="1" :value="sys.flow" @change="set_system('flow', $event.target.value, 4, 24)"><span>°C</span></div></div>
+              <div class="fp-field"><label>Water return</label><div class="fp-unit"><input type="number" min="5" max="25" step="1" :value="sys.back" @change="set_system('back', $event.target.value, 5, 25)"><span>°C</span></div></div>
+              <div class="fp-field"><label>Margin</label><div class="fp-unit"><input type="number" min="0" max="100" step="5" :value="Math.round(sys.margin*100)" @change="set_system('margin', $event.target.value===''? '' : $event.target.value/100, 0, 1)"><span>%</span></div></div>
+            </div>
+            <div class="fp-field"><label>Size on</label><select :value="sys.basis" @change="put(['system','basis'], $event.target.value=='peak' ? undefined : $event.target.value)"><option value="peak">The highest hour of the year</option><option value="ten">The load passed for 10 hours of the year</option></select></div>
+            <p v-if="sys.back<sys.flow" class="fp-warning">In cooling, water comes back warmer than it went out.</p>
+
+            <table class="fp-table cp-rooms cp-units">
+              <tr><th>Room</th><th class="num" title="Load with the margin, and the output per degree between room and water that gives it">Needs</th><th class="num" title="From the room's fan coils, or type the output of another kind of unit">Has W</th><th class="num" title="Warmest the air gets with these units, and hours it is more than half a degree over its setting">Air reaches</th></tr>
+              <tr v-for="u in sizing.rooms" :key="u.id">
+                <td>{{ u.name }}<br><button class="fp-link cp-coil" v-if="!u.coils" @click="$emit('coil', u.id)">+ Fan coil</button><small class="fp-muted" v-else>coils {{ u.coils.toFixed(0) }} W/K</small></td>
+                <td class="num"><b>{{ fmt(u.need) }} W</b><br><small class="fp-muted">{{ u.wk===null ? 'water too warm' : u.wk.toFixed(0)+' W/K' }}</small></td>
+                <td class="num"><input type="number" min="0" step="50" :class="{'cp-short': u.has<u.need}" :value="u.from=='entered' ? Math.round(u.has) : undefined" :placeholder="u.has ? Math.round(u.has) : 'none'" :aria-label="'Cooling output in '+u.name" @change="put(['rooms',u.id,'limit'], 1*$event.target.value>0 ? 1*$event.target.value : undefined)"></td>
+                <td class="num"><template v-if="u.reaches!==null"><b :class="{'cp-hot': u.over>0}">{{ u.reaches.toFixed(1) }} °C</b><br><small class="fp-muted">{{ u.over ? u.over+' h over' : 'holds '+u.setpoint+' °C' }}</small></template><template v-else>–</template></td>
+              </tr>
+            </table>
+            <p class="fp-muted">A coil's output is its W/K at the fan speed set on the plan, times the room's setting less the mean water temperature ({{ q.design.system.water.toFixed(1) }} °C). That W/K is from heating, so it is a first estimate: use the maker's dry ("sensible") cooling figure if there is one. A fan coil added here is added to heating too.</p>
+
+            <div class="cp-sub">Heat pump</div>
+            <div class="fp-stats">
+              <div><span>Air cooling, highest together</span><b>{{ (sizing.total/1000).toFixed(1) }} kW</b></div>
+              <div><span>With drying and margin</span><b class="fp-big">{{ (sizing.pump/1000).toFixed(1) }} kW</b></div>
+            </div>
+            <div class="fp-grid2" style="margin-top:10px">
+              <div class="fp-field"><label>Most it gives in cooling</label><div class="fp-unit"><input type="number" min="0.5" step="0.5" placeholder="no limit" :value="sys.pump ? sys.pump/1000 : undefined" @change="set_system('pump', $event.target.value==='' ? '' : $event.target.value*1000, 100, 200000)"><span>kW</span></div></div>
+              <div class="fp-field"><label>Stops for hot water</label><select :value="hot_water" @change="set_hot_water($event.target.value)"><option value="">Not in hot weather</option><option v-for="t in HOT_WATER" :key="t[0]" :value="t[0]">{{ t[1] }}</option><option v-if="hot_water=='own'" value="own">As set in the file</option></select></div>
+            </div>
+            <p class="fp-muted">At {{ sys.flow }} °C flow, on the hottest days: heat pumps give less as it gets hotter. One fifth of the cooling is taken to go into drying the air, so it is not seen in the rooms.</p>
+            <p v-for="w in unit_warnings" :key="w" class="fp-warn">{{ w }}</p>
+            </template>
+            <p v-else class="fp-muted">Calculating…</p>
           </details>
 
           <details class="fp-section" v-if="q" :open="store.open.assumed" @toggle="store.open.assumed=$event.target.open">
@@ -638,6 +680,7 @@ var cooling_panel = (function() {
                 function idle(x) { return Object.assign({}, x, { cooling: Object.assign({}, x.cooling, { units: [] }) }); }
                 var jobs = [{ name: "passive", input: idle(input) }];
                 if (input.cooling.units.length) jobs.push({ name: "active", input: input });
+                if (this.q.design.cooling.units.length) jobs.push({ name: "check", input: Object.assign({}, input, { cooling: this.q.design.cooling }) });
                 jobs.push({ name: "bare", input: idle(bare) });
                 if (input.cooling.units.length) jobs.push({ name: "bare active", input: bare });
                 run(jobs);
@@ -646,6 +689,10 @@ var cooling_panel = (function() {
                 store.kept = { at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), results: { passive: store.results.passive, active: store.results.active } };
                 store.compare = "kept";
             },
+
+            // ---- units
+            set_system: function(key, v, low, high) { this.put(["system", key], v==="" ? undefined : Math.min(high, Math.max(low, 1*v))); this.$forceUpdate(); },
+            set_hot_water: function(v) { if (v!=="own") this.put(["system", "hot_water"], v ? HOT_WATER.filter(function(t) { return t[0]===v; })[0][2].slice() : undefined); },
 
             // ---- settings
             set_horizon_kind: function(kind) {
@@ -702,6 +749,48 @@ var cooling_panel = (function() {
     };
     Object.assign(panel.computed, {
         show_loads: function() { return this.sized && this.units.length>0 && !!this.active; },
+        sys: function() { return this.q.design.system; },
+        hot_water: function() { var h = this.sys.hot_water; return !h ? "" : (HOT_WATER.filter(function(t) { return same(t[2], h); })[0] || ["own"])[0]; },
+        // What each room's unit should give, what it does give, and how the room does with it
+        sizing: function() {
+            var active = this.active, check = store.results.check, s = this.sys, q = this.q, scale = 1+s.margin;
+            if (!active) return null;
+            function load(list, peak) { return s.basis==="ten" ? Array.from(list).sort(function(a, b) { return b-a; })[10] : peak.value; }
+            var total = load(active.cooling, active.peak.cooling), rooms = [];
+            q.design.units.forEach(function(u) {
+                function of(result) { return result && result.rooms.filter(function(r) { return r.id===u.room; })[0]; }
+                var a = of(active), c = of(check);
+                if (!a) return;
+                var need = load(a.cooling, a.peak.cooling)*scale, d = u.setpoint-s.water;
+                rooms.push({ id: u.room, name: q.names[u.room], setpoint: u.setpoint, coils: u.coils, has: u.limit, from: u.from, need: need, wk: d>0 ? need/d : null,
+                             reaches: c ? c.air.reduce(function(m, x) { return Math.max(m, x); }, -99) : null, over: c ? over(c.air, u.setpoint+OVER) : 0 });
+            });
+            rooms.sort(function(x, y) { return y.need-x.need; });
+            return { rooms: rooms, total: total, pump: total*scale/active.settings.cooling.sensible };
+        },
+        unit_summary: function() {
+            if (!this.sized || !this.sizing) return "";
+            if (!this.q.design.cooling.units.length) return "none yet";
+            var bad = this.sizing.rooms.filter(function(u) { return u.over>0 || u.reaches===null; }).length;
+            return store.results.check ? bad ? bad+" of "+this.sizing.rooms.length+" rooms not held" : "every room held" : "";
+        },
+        unit_warnings: function() {
+            var out = [], q = this.q, s = this.sys, z = this.sizing, check = store.results.check, weather = this.weather;
+            if (!z) return out;
+            var none = z.rooms.filter(function(u) { return !(u.has>0); });
+            if (none.length && none.length<z.rooms.length) out.push("No unit in "+none.map(function(u) { return u.name; }).join(", ")+". Cooling for "+(none.length>1 ? "them" : "it")+" comes only from next door.");
+            if (s.pump && s.pump<z.pump) out.push("The heat pump gives "+(s.pump/1000).toFixed(1)+" kW, less than the "+(z.pump/1000).toFixed(1)+" kW that the house needs with the margin.");
+            if (check && z.rooms.some(function(u) { return u.over>0 && u.has>=u.need; })) out.push(s.hot_water ? "A room with a large enough unit still goes over: the stop for hot water, or the heat pump, is why." : "A room with a large enough unit still goes over, as the heat pump is short or rooms next door have no unit.");
+            // condensation: a surface at the flow temperature, against the dew point of the air coming in from outdoors
+            var list = (check || this.active).cooling, hours = 0, damp = 0, top = -99;
+            if (weather && weather.data.dew.length===list.length) {
+                for (var h=0; h<list.length; h++) if (list[h]>1) { hours++; top = Math.max(top, weather.data.dew[h]); if (weather.data.dew[h]>s.flow) damp++; }
+                if (damp) out.push("Condensation: water at "+s.flow+" °C is below the dew point of the air outdoors for "+damp+" of "+hours+" hours of cooling (it reaches "+top.toFixed(0)+" °C). Coils need drains, and pipes need insulation that keeps damp out. People and cooking add more damp.");
+                else if (hours) out.push("The dew point outdoors stays below "+s.flow+" °C while cooling, but people and cooking add damp, so plan for drains on the coils.");
+            }
+            if (q.input.rooms.some(function(r) { return r.heated; }) && this.plan.rooms.some(function(r) { return r.ufh.length; })) out.push("Do not cool through underfloor heating on these figures. Damp is not modelled, and a cold floor can be wet.");
+            return out;
+        },
         insulations: function() { return Object.keys(cooling_plan.INSULATION); },
         type_list: function() { var t = this.q.types; return Object.keys(t).sort().map(function(k) { return { name: k }; }); },
         horizon_kind: function() { var h = this.house.horizon; return h===undefined ? "" : !Array.isArray(h) ? "one" : h.length===8 ? "eight" : "own"; },

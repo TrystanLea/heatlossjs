@@ -2,7 +2,7 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stages 1 to 3 are done: the model, reading it from a floor plan with real weather, and a Cooling tab in the floor plan builder. Next: stage 4.
+**Status, 19 December 2026:** stages 1 to 4 are done: the model, reading it from a floor plan with real weather, a Cooling tab in the floor plan builder, and sizing of fan coils and heat pump. Next: stage 5.
 
 To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25`
 
@@ -183,6 +183,24 @@ Loads for each room, then units: fan coils from their W/K, water temperature, he
 
 - **Done when:** room loads add up to the total at each hour, and a unit of just the peak load holds its room.
 
+**Done, 19 December 2026**, for the near-Passivhaus example in 2022 (Birmingham), six rooms held at 25 °C:
+
+| Check | Result |
+|---|---|
+| Room loads, added up, against the total | Within 0.0002 W at every hour |
+| Each room's unit of just its peak load | Air within 0.01 °C of what unlimited cooling gives |
+| Heat pump of just the highest total | Every room held |
+| Heat pump of half that | Rooms reach 26.0–28.5 °C, over for 15–64 hours |
+| Stop for hot water, 13:00 to 14:30, with units 20% over | Rooms reach 26.0–26.6 °C, over for 4–16 hours |
+
+- **The model shared a short heat pump badly, and was changed.** It gave each room an equal share and did not pass on what small rooms left, so a heat pump of the right size looked too small. Now no room is given more than it needs, and the rest goes to those still short. Only runs with a heat pump that is short change: of the 19 saved ones, one, by up to 0.3 °C. The other 18 and ASHRAE 140 are as before.
+- **Two passes:** `input` from `cooling_plan.read()` has no limits, for the loads. `design.cooling` has the units on the plan, for the check.
+- **A unit's output is fixed** at that for the room's setting. In a room that is warmer it would give more, so rooms that go over are shown a little too warm.
+- **Margin starts at 20%.** Peak cooling was up to 9% from the average of the ASHRAE programs, and room loads up to 16% from the prototype (one room more) with build-up and surroundings entered.
+- **Fan coils are those on the plan for heating**, at their fan speed there. Other kinds of unit are entered as watts.
+
+Not there yet: makers' cooling tables, heat pump output that changes with the weather, and extra checks for a stop longer than the choices offered.
+
 ### 5. TM59 and Document O
 
 TM59 2017 and 2026, and the Document O sums for England and Wales, each labelled with its edition and as an indication.
@@ -199,7 +217,7 @@ A printable summary with the seven items listed in the methodology under "What e
 | Question | Suggestion |
 |---|---|
 | Which years to design on? | The hottest recent summers for the place, plus a warmer-climate option |
-| Which peak to size on? | Show the highest hour and the load exceeded for 10 hours a year. No evidence yet for choosing one |
-| Safety margin? | Set by the user and always shown. ASHRAE differences reached 9%, before the uncertainty in use and shading |
+| Which peak to size on? | Both are offered, the highest hour and the load exceeded for 10 hours a year. No evidence yet for choosing one, so it starts on the highest |
+| Safety margin? | Set by the user and always shown. It starts at 20%: see stage 4 |
 | Floor cooling? | Not until humidity is modelled |
 | How long to wait for results? | Run in a worker, show one summer first, then the rest |

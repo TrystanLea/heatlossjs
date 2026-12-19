@@ -26,3 +26,8 @@
 .cp-key b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .cp-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
 .cp-row .fp-field { margin-bottom: 0; flex: 1; }
+.cp-rooms.cp-units input[type=number] { width: 68px; }
+.cp-units td { vertical-align: top; }
+.cp-units input.cp-short { border-color: var(--short); }
+.cp-units .cp-hot { color: var(--short); }
+.cp-coil { padding: 0; font-size: 12px; }

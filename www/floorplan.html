@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=47" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=48" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -251,7 +251,7 @@
         <button v-if="has_cooling" :class="{active: tab=='cooling'}" @click="tab='cooling'">Cooling</button>
       </nav>
 
-      <cooling-panel v-if="has_cooling && tab=='cooling'" :plan="plan" :selected="sel" @change="commit" @pick="cooling_pick" @paint="cooling_paint=$event"></cooling-panel>
+      <cooling-panel v-if="has_cooling && tab=='cooling'" :plan="plan" :selected="sel" @change="commit" @pick="cooling_pick" @paint="cooling_paint=$event" @coil="add_fan_coil(room_by_id($event))"></cooling-panel>
 
       <div class="fp-panel" v-if="tab=='details'">
 
@@ -1157,17 +1157,17 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/ufh.js?v=47"></script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=47"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=47"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=47"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=47"></script>
-<script type="text/javascript" src="floorplan/ufh_designer.js?v=47"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=47"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=47"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=47"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=47"></script>
-<script type="text/javascript" src="cooling/cooling_panel.js?v=47"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=47"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=48"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=48"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=48"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=48"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=48"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=48"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=48"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=48"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=48"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=48"></script>
+<script type="text/javascript" src="cooling/cooling_panel.js?v=48"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=48"></script>
 </body>
 </html>

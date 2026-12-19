@@ -104,18 +104,19 @@ Two sets are needed, and results must say which was used:
 
 ### Active cooling and sizing
 
-In the prototype, a fan coil holds its room's air at the thermostat, up to the coil's limit and the heat pump's share. Cooling never runs while any room is heated, and stops while hot water is made. Rooms with no coil are cooled only by air from their neighbours.
+A unit holds its room's air at the thermostat, up to its limit. If the heat pump cannot supply them all, every room gets the same, but none more than it needs. Cooling never runs while any room is heated, and stops while hot water is made. Rooms with no coil are cooled only by air from their neighbours.
 
-For design, HeatLossJS will run in two passes **[planned]**:
+For design, HeatLossJS runs in two passes:
 
 1. **Load:** hold each chosen room at its set temperature with unlimited cooling. Report its peak hour, and the load exceeded for only a few hours.
 2. **Check:** put in real units with their limits. Report the temperatures reached in every room, including those with no unit.
 
-Three things must be shown next to the result:
+Shown next to the result:
 
 - **Room loads peak at different hours.** The heat pump is sized on the highest total, not the sum of the rooms.
+- **A margin.** It starts at 20%, can be changed, and is shown. The heat pump is also given the share that goes into drying the air.
 - **Output depends on water temperature.** HeatLossJS already stores fan coil output in W/K, which gives the dry cooling output at a given water temperature as a first estimate. The maker's cooling data should replace it.
-- **Humidity is not modelled.** The prototype assumes that 20% of cooling goes into drying the air. There is no moisture balance and no condensation check, so the method cannot yet support cooling through a floor. The dew point in the weather data gives only a rough warning.
+- **Humidity is not modelled.** The prototype assumes that 20% of cooling goes into drying the air. There is no moisture balance and no condensation check, so the method cannot yet support cooling through a floor. The dew point outdoors, set against the water's flow temperature, gives only a rough warning.
 
 ### Weather
 

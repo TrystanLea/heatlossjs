@@ -1,8 +1,10 @@
 // =========================================
 // From a floor plan to the input of cooling_model.js
 // =========================================
-// read(plan, weather): { input, names, uses, types, assumed, notes }. plan: from plan_file.read(), and not changed
-//   input:   for cooling_model.run()
+// read(plan, weather): { input, design, names, uses, types, assumed, notes }. plan: from plan_file.read(), and not changed
+//   input:   for cooling_model.run(), with cooling that has no limit, to find the loads
+//   design:  { units: [{ room, setpoint, coils: W/K, limit: W, from: "entered", "fan coils" or null }], system, cooling }
+//            cooling: to put in input.cooling to check the units on the plan. Rooms with no unit are left without
 //   names:   { room id: name }
 //   uses:    { room id: use }
 //   types:   { element type that stores heat: kind, as in house.build }
@@ -20,6 +22,8 @@
 //   types:   { element type: { build: "light", "medium" or "heavy", insulation, layers, g, panes, rooflight: true } }
 //            insulation: one of INSULATION, as dense ones store heat too
 //   stairs:  [{ a, b, area }], by room id
+//   system:  { flow, back, pump, hot_water: [from, to], margin, basis }, water in C, pump: most cooling it gives in W
+//            a room's limit, in W, is used over that of its fan coils. margin and basis are for the page
 // Settings of a window or room are used over those of its type, and those over the house's.
 //
 // Requires: floorplan_model.js
@@ -38,6 +42,7 @@ var cooling_plan = (function() {
         bedroom_doors: [7, 22]      // hours that doors of bedrooms and bathrooms stand open. Others always do
     };
     var SETPOINT = 25;
+    var SYSTEM = { flow: 10, back: 15, pump: null, hot_water: null, margin: 0.2, basis: "peak" };
     var STAIRS = 3;                 // m2 of opening round a flight of stairs
     var WIND_EXPOSURE = 0.07;       // infiltration through the year over that at 50 Pa, as PHPP
 
@@ -399,12 +404,15 @@ var cooling_plan = (function() {
         var transfers = transfer_air(all, links, surplus/volume);
 
         // ---- cooling, and what is under the floor
-        var units = [];
+        var units = [], design = [], system = Object.assign({}, SYSTEM, c.system), water = (system.flow+system.back)/2;
         all.forEach(function(r) {
             var s = set.rooms[r.id] || {};
             if (!s.cooled) return;
             if (!(s.setpoint>0)) assume("Cooling set to", SETPOINT+" °C", name(r.id));
-            units.push({ room: r.id, setpoint: s.setpoint>0 ? 1*s.setpoint : SETPOINT, limit: s.limit>0 ? 1*s.limit : null });
+            units.push({ room: r.id, setpoint: s.setpoint>0 ? 1*s.setpoint : SETPOINT });
+            // what its fan coils take from the air: W/K as entered for heating, over the difference between room and water
+            var setpoint = units[units.length-1].setpoint, coils = by_id[r.id].radiators.reduce(function(sum, q) { return sum + (q.model==="fancoil" ? 1*(q.wk || {})[q.speed || "low"] || 0 : 0); }, 0);
+            design.push({ room: r.id, setpoint: setpoint, coils: coils, limit: s.limit>0 ? 1*s.limit : coils*Math.max(0, setpoint-water), from: s.limit>0 ? "entered" : coils>0 ? "fan coils" : null });
         });
         var ground = c.site.ground;
         if (!ground) {
@@ -418,6 +426,9 @@ var cooling_plan = (function() {
             input: { site: Object.assign({ lat: c.site.lat, lon: c.site.lon, ground: ground }, c.site.wind_share!==undefined && { wind_share: c.site.wind_share }), weather: weather, rooms: list, elements: elements, windows: windows, links: links,
                      ventilation: { recovery: en ? Math.min(1, Math.max(0, (1*vent.heat_recovery || 0)/100)) : 0, transfers: transfers },
                      cooling: Object.assign({ units: units }, c.cooling) },
+            design: { units: design, system: Object.assign({ water: water }, system),
+                      cooling: Object.assign({ units: design.filter(function(u) { return u.limit>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, limit: u.limit }; }) },
+                                             c.cooling, { pump: system.pump>0 ? 1*system.pump : null, blocked_hours: system.hot_water }) },
             names: a.names, uses: uses, types: types, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
     }
@@ -446,7 +457,7 @@ var cooling_plan = (function() {
         }).filter(function(t) { return t.flow>0.01; });
     }
 
-    return { read: read, guess_use: guess_use, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
+    return { read: read, guess_use: guess_use, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
 })();
 
 if (typeof module!=="undefined" && module.exports) module.exports = cooling_plan;

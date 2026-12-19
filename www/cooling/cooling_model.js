@@ -62,7 +62,8 @@ var cooling_model = (function() {
         ventilation: { recovery: 0, bypass_above: 21.5, transfers: [] },
         heating: { setpoint: 20, below: 14 },
         // sensible: share of the cooling that cools the air, the rest dries it. eer: cooling over electricity
-        // fan: W for each unit. limit and pump: W, null for no limit. months: [first, last], null for all year
+        // fan: W for each unit. limit: W that its unit takes from a room's air. pump: W in all, drying too. Null for no limit
+        // A pump that is short gives every room the same, but none more than it needs. months: [first, last], null for all year
         cooling: { units: [], pump: null, sensible: 0.8, eer: 4, fan: 30, months: null, blocked_hours: null },
         glazing: {
             // sun let through against square on, by steps of 0.1 in the cosine of its angle: Fresnel, three 4 mm panes
@@ -291,6 +292,16 @@ var cooling_model = (function() {
             }
         }
         return w;
+    }
+
+    // The most any one may have, for all to share out so much: those that want less get all they want
+    function level(wants, so_much) {
+        var list = Array.from(wants).filter(function(x) { return x>0; }).sort(function(a, b) { return a-b; });
+        for (var i=0; i<list.length; i++) {
+            if (list[i]*(list.length-i)>=so_much) return so_much/(list.length-i);
+            so_much -= list[i];
+        }
+        return Infinity;
     }
 
     // Place in the year of half hours, with the 29th of February taken as the 28th
@@ -722,19 +733,31 @@ var cooling_model = (function() {
 
             // ---- cooling, never while any room is heated: hold each room with a unit at its setting, or give it all the unit has
             if (units.length && !heated && in_months(date.getUTCMonth()+1, set.cooling.months) && !(set.cooling.blocked_hours && between(h, set.cooling.blocked_hours))) {
-                var hold = units.filter(function(r) { return X[r]>hold_at[r]; }), share = pump*set.cooling.sensible/hold.length;
-                cold_air.fill(0);
-                while (hold.length) {
-                    X = solve(M, R, N2, hold, hold_at);
-                    var need = new Float64Array(N);
-                    hold.forEach(function(r) { need[r] = -shortfall(r); });
-                    var over = hold.filter(function(r) { return need[r]>min(limit[r], share); });
-                    // a room next to a cooled one may not need its unit after all: let it drift below the setting
-                    var idle = over.length ? [] : hold.filter(function(r) { return need[r]<-1e-6; });
-                    if (!over.length && !idle.length) { hold.forEach(function(r) { cold_air[r] = max(0, need[r]); }); break; }
-                    over.forEach(function(r) { cold_air[r] = min(limit[r], share); R[r] -= cold_air[r]; });
-                    hold = hold.filter(function(r) { return over.indexOf(r)<0 && idle.indexOf(r)<0; });
-                    if (!hold.length) X = solve(M, R, N2);
+                var budget = pump*set.cooling.sensible, alone = R.slice(), passive = X, most = Infinity, wants = new Float64Array(N), given = 0;
+                // give each room what it needs, up to its unit's limit and the most that the heat pump leaves for any one
+                for (var go=0; go<6; go++) {
+                    var hold = units.filter(function(r) { return passive[r]>hold_at[r]; });
+                    R.set(alone); X = passive; cold_air.fill(0);
+                    while (hold.length) {
+                        X = solve(M, R, N2, hold, hold_at);
+                        var need = new Float64Array(N);
+                        hold.forEach(function(r) { need[r] = -shortfall(r); });
+                        var over = hold.filter(function(r) { return need[r]>min(limit[r], most); });
+                        // a room next to a cooled one may not need its unit after all: let it drift below the setting
+                        var idle = over.length ? [] : hold.filter(function(r) { return need[r]<-1e-6; });
+                        if (!over.length && !idle.length) { hold.forEach(function(r) { cold_air[r] = wants[r] = max(0, need[r]); }); break; }
+                        over.forEach(function(r) { cold_air[r] = min(limit[r], most); if (go===0 || limit[r]<=most) wants[r] = cold_air[r]; R[r] -= cold_air[r]; });
+                        hold = hold.filter(function(r) { return over.indexOf(r)<0 && idle.indexOf(r)<0; });
+                        if (!hold.length) X = solve(M, R, N2);
+                    }
+                    given = cold_air.reduce(function(a, x) { return a+x; }, 0);
+                    if (given<=budget*1.0001) break;
+                    most = level(wants, budget);
+                }
+                if (given>budget*1.0001) {      // still a little over, as rooms warm each other
+                    R.set(alone);
+                    for (r=0; r<N; r++) { cold_air[r] *= budget/given; R[r] -= cold_air[r]; }
+                    X = solve(M, R, N2);
                 }
                 var all = cold_air.reduce(function(a, x) { return a+x; }, 0);
                 if (real && all>0) {
