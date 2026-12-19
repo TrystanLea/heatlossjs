@@ -78,7 +78,9 @@ HeatLossJS already has room shapes and heights, window places and sizes, wall di
 | Overhang, fins, reveal | By window | Reveal from wall thickness |
 | Horizon | House, or by side | 10° all round; flagged as assumed |
 | Passive measures | By window, with a house default | None |
-| Set temperature, cooled or not | By room | 25 °C, not cooled |
+| Set temperature | House, or by room | 25 °C |
+| Cooled or not | By room | Not cooled |
+| Heating thermostat | House: its room and temperature | Largest living room, 20 °C |
 
 **Traps**
 
@@ -196,9 +198,9 @@ Loads for each room, then units: fan coils from their W/K, water temperature, he
 
 - **The model shared a short heat pump badly, and was changed.** It gave each room an equal share and did not pass on what small rooms left, so a heat pump of the right size looked too small. Now no room is given more than it needs, and the rest goes to those still short. Only runs with a heat pump that is short change: of the 19 saved ones, one, by up to 0.3 °C. The other 18 and ASHRAE 140 are as before.
 - **Two passes:** `input` from `cooling_plan.read()` has no limits, for the loads. `design.cooling` has the units on the plan, for the check.
-- **A unit's output is fixed** at that for the room's setting. In a room that is warmer it would give more, so rooms that go over are shown a little too warm.
+- **A unit's output follows the room and the water.** It was fixed at first at that for the room's setting. The plan and chart show rooms with the units entered, or held at their settings while there are none.
 - **Margin starts at 20%.** Peak cooling was up to 9% from the average of the ASHRAE programs, and room loads up to 16% from the prototype (one room more) with build-up and surroundings entered.
-- **Fan coils are those on the plan for heating**, at their fan speed there. Other kinds of unit are entered as watts.
+- **Fan coils are those on the plan for heating**, at their fan speed there. They are the only source: sizes could at first be typed over them in the tab, which hid what a room really had.
 
 Not there yet: makers' cooling tables, heat pump output that changes with the weather, and extra checks for a stop longer than the choices offered.
 

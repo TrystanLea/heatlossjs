@@ -58,7 +58,7 @@ Walls, roofs and windows radiate to the cold sky as well as losing heat to the a
 
 The prototype traces rays from every window past the house, trees and hills, using a 3D model and a height map. HeatLossJS has neither, so the model also takes simpler inputs for each window:
 
-- reveal depth, overhang and side fins;
+- reveal depth, overhang and side fins. Overhangs and canopies end 0.3 m past the ends of the outside wall, however wide they are entered, unless a neighbour's house is there. Canopies on two walls that meet at an outside corner carry on round it. Awnings are as entered;
 - the height of the horizon in degrees, for the whole house or for each side;
 - an optional shading factor, if one is known from PHPP or a survey **[planned]**.
 
@@ -104,7 +104,9 @@ Two sets are needed, and results must say which was used:
 
 ### Active cooling and sizing
 
-A unit holds its room's air at the thermostat, up to its limit. If the heat pump cannot supply them all, every room gets the same, but none more than it needs. Cooling never runs while any room is heated, and stops while hot water is made. Rooms with no coil are cooled only by air from their neighbours.
+A unit holds its room's air at the thermostat, up to what it can give. A fan coil that cannot hold its room runs flat out, and gives its W/K times the difference between the room's air and the mean water temperature, solved together with the room. If the heat pump cannot supply them all, every room gets the same, but none more than it needs. Cooling never runs while any room is heated, and stops while hot water is made. Rooms with no coil are cooled only by air from their neighbours.
+
+Heating is run by one thermostat, in the living room at 20 °C unless set otherwise. While it calls, every heated room is held at its temperature on the plan; otherwise none is heated. Heating is also off when the last day averaged 14 °C or more outdoors, whenever it is above 15 °C outdoors, and for 24 hours after any cooling. A house can still be heated before dawn and cooled that afternoon: in the near-passivhaus example, cooled to 23 °C in 2022 weather, this happened on a few days of the year. With a thermostat in every room it was 42, and a few watts in a bathroom kept cooling off while other rooms overheated.
 
 For design, HeatLossJS runs in two passes:
 
@@ -115,7 +117,7 @@ Shown next to the result:
 
 - **Room loads peak at different hours.** The heat pump is sized on the highest total, not the sum of the rooms.
 - **A margin.** It starts at 20%, can be changed, and is shown. The heat pump is also given the share that goes into drying the air.
-- **Output depends on water temperature.** HeatLossJS already stores fan coil output in W/K, which gives the dry cooling output at a given water temperature as a first estimate. The maker's cooling data should replace it.
+- **Output depends on water temperature.** HeatLossJS already stores fan coil output in W/K, which gives the dry cooling output at a given water temperature as a first estimate. Output is taken to follow that difference in a straight line, and the water's temperatures stay as entered whatever the load.
 - **Humidity is not modelled.** The prototype assumes that 20% of cooling goes into drying the air. There is no moisture balance and no condensation check, so the method cannot yet support cooling through a floor. The dew point outdoors, set against the water's flow temperature, gives only a rough warning.
 
 ### Weather

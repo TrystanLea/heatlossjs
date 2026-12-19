@@ -428,6 +428,50 @@ var floorplan_model = (function () {
         return null;
     }
 
+    // Where to draw each radiator and fan coil of a room: [{ place, assumed }]. One with no place, or a place that is
+    // not on a wall, is given an assumed one: clear of doors and the others, below a window if it fits. It is not kept
+    function radiator_places(plan, room) {
+        var list = edges(room.points).filter(function(e) { return e.len>=EPS; }), taken = list.map(function() { return []; }), windows = list.map(function() { return []; });
+        plan.openings.forEach(function(op) {
+            if (op.level!=room.level) return;
+            list.forEach(function(e, i) {
+                var t = opening_along(op, e, op.kind=='door' ? Math.max(1*plan.wall_gap || 0, 0) : 0);
+                if (t===null || t+op.width/2<=e.lo || t-op.width/2>=e.hi) return;
+                if (op.kind=='door' || op.height>1.6) taken[i].push([t-op.width/2, t+op.width/2]); else windows[i].push(t);
+            });
+        });
+        function length(rad) { return rad.length>0 ? 1*rad.length : 1; }
+        function take(i, t, rad) { taken[i].push([t-length(rad)/2-0.05, t+length(rad)/2+0.05]); }
+        var places = room.radiators.map(function(rad) {
+            var at = radiator_edge(room, rad);
+            if (at) list.forEach(function(e, i) { if (e.i==at.edge.i) take(i, at.t, rad); });
+            return at ? { place: rad.place, assumed: false } : null;
+        });
+        room.radiators.forEach(function(rad, n) {
+            if (places[n]) return;
+            var L = length(rad), best = null;
+            list.forEach(function(e, i) {
+                var from = e.lo+0.15;                   // clear of what stands against the next wall
+                taken[i].slice().sort(function(a, b) { return a[0]-b[0]; }).concat([[e.hi-0.15, Infinity]]).forEach(function(b) {
+                    var lo = from+L/2, hi = Math.min(b[0], e.hi-0.15)-L/2;
+                    from = Math.max(from, b[1]);
+                    if (hi<lo) return;
+                    var under = windows[i].filter(function(t) { return t>=lo-L/2 && t<=hi+L/2; })[0];
+                    var t = under===undefined ? (lo+hi)/2 : Math.max(lo, Math.min(hi, under)), score = (under===undefined ? 0 : 100)+hi-lo;
+                    if (!best || score>best.score) best = { i: i, t: t, score: score };
+                });
+            });
+            // no room for it: drawn all the same, in the middle of the longest wall
+            if (!best) list.forEach(function(e, i) { if (!best || e.len>list[best.i].len) best = { i: i, t: (e.lo+e.hi)/2 }; });
+            if (!best) return;
+            var e = list[best.i], p = line_point(e, best.t, 0), place = { x: p[0], y: p[1] };
+            if (e.axis) place.axis = e.axis; else place.dir = [e.ax, e.ay];
+            take(best.i, best.t, rad);
+            places[n] = { place: place, assumed: true };
+        });
+        return places;
+    }
+
     // ----------------------------------------------------------------------------------------
     // Shapes to draw
     // ----------------------------------------------------------------------------------------
@@ -442,6 +486,69 @@ var floorplan_model = (function () {
             if (!best || (best.item===null && w.item!==null)) best = w;
         });
         return best;
+    }
+
+    // How far a roof overhang or canopy can go past each side of a window or door in wall w, looking out: to the ends of
+    // the outside wall, which may run past several rooms, and a little more for the verge. No limit at an end that meets
+    // a neighbour's house, as the roof goes on over it. walls: from analyse()
+    // canopies: for a canopy, { opening id: { depth, left, right } } of all of them. Where another one reaches the same
+    // outside corner from the next wall, the two are one roof, and this one goes on as far as that one comes out
+    // Returns { left, right, corner_left, corner_right }, the last two how far off a corner it goes round is, or null
+    var VERGE = 0.3;
+    function overhang_room(op, w, walls, plan, canopies) {
+        var most = Math.max(plan.wall_gap>=0 ? 1*plan.wall_gap : 0.35, 0.05)+0.01;     // rooms are apart by the wall between them
+        var level = walls.filter(function(q) { return q.level==w.level; });
+        function face(q) { return (q.mx*q.nx + q.my*q.ny)*q.k + q.thick; }              // how far out its outside face is
+        function outside(q) { return q.kind=='external' || q.kind=='unheated_external'; }
+        function leftwards(q) { return q.ny*q.ax-q.nx*q.ay>0 ? 1 : -1; }                // which way along it is left, looking out
+        function span(q) {
+            var a = q.band ? along(q, q.band[2][0], q.band[2][1]) : q.lo, b = q.band ? along(q, q.band[3][0], q.band[3][1]) : q.hi;
+            return { lo: Math.min(a, b), hi: Math.max(a, b), wall: q };
+        }
+        // all of the straight outside wall that q is part of: its first and last stretch
+        function run(q) {
+            var line = level.filter(function(x) { return outside(x) && Math.abs(x.nx-q.nx)<0.001 && Math.abs(x.ny-q.ny)<0.001 && Math.abs(face(x)-face(q))<0.1; }).map(span);
+            var lo = span(q), hi = lo, more = true;
+            while (more) {
+                more = false;
+                line.forEach(function(x) {
+                    if (x.lo<lo.lo-EPS && x.hi>=lo.lo-most) { lo = x; more = true; }
+                    if (x.hi>hi.hi+EPS && x.lo<=hi.hi+most) { hi = x; more = true; }
+                });
+            }
+            return { lo: lo, hi: hi, parts: line.filter(function(x) { return x.lo>=lo.lo-EPS && x.hi<=hi.hi+EPS; }) };
+        }
+        // walls that meet q at its end t
+        function next(q, t) {
+            var p = line_point(q, t);
+            function here(x, y) { return Math.abs(x-p[0])<0.01 && Math.abs(y-p[1])<0.01; }
+            return level.filter(function(n) { return Math.abs(n.nx*w.nx+n.ny*w.ny)<0.9 && (here(n.x1, n.y1) || here(n.x2, n.y2)); });
+        }
+        // how far out the canopies on the next wall come, of those that reach the corner. dir: which way along w it is
+        function round(q, t, dir) {
+            var out = 0, p = line_point(q, t);
+            next(q, t).forEach(function(n) {
+                if (!outside(n) || (n.nx*w.ax+n.ny*w.ay)*dir<0.5) return;       // not an outside corner, about square
+                var r = run(n), low = Math.abs(along(n, p[0], p[1])-r.lo.wall.lo)<0.01;
+                r.parts.forEach(function(x) { x.wall.openings.forEach(function(id) {
+                    var c = canopies[id], o = plan.openings.filter(function(y) { return y.id==id; })[0];
+                    if (!c || !(c.depth>0) || !o) return;
+                    var at = along(n, o.x, o.y), gap = (low ? at-r.lo.lo : r.hi.hi-at)-o.width/2, past = leftwards(n)==(low ? -1 : 1) ? c.left : c.right;
+                    if ((1*past || 0)>=gap-0.05) out = Math.max(out, 1*c.depth);
+                }); });
+            });
+            return out;
+        }
+        function end(s, t, gap, dir) {
+            var by = Math.max(0, gap);
+            if (next(s.wall, t).some(function(n) { return n.boundary=='neighbour'; })) return { most: Infinity, corner: null };
+            var out = canopies ? round(s.wall, t, dir) : 0;
+            return out>0 ? { most: by+out, corner: by } : { most: by+VERGE, corner: null };
+        }
+        var r = run(w), t = along(w, op.x, op.y), h = op.width/2;
+        var low = end(r.lo, r.lo.wall.lo, t-h-r.lo.lo, -1), high = end(r.hi, r.hi.wall.hi, r.hi.hi-t-h, 1);
+        var left = leftwards(w)>0 ? high : low, right = left===high ? low : high;
+        return { left: left.most, right: right.most, corner_left: left.corner, corner_right: right.corner };
     }
 
     // Window or door through the full thickness of its wall w
@@ -1029,8 +1136,10 @@ var floorplan_model = (function () {
         radiator_length: radiator_length,
         radiator_spec: radiator_spec,
         radiator_edge: radiator_edge,
+        radiator_places: radiator_places,
         radiator_rect: radiator_rect,
         opening_host: opening_host,
+        overhang_room: overhang_room,
         opening_rect: opening_rect,
         heat_colour: heat_colour,
         remap_edge_props: remap_edge_props,

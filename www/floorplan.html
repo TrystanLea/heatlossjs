@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=50" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=58" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -90,6 +90,10 @@
             <rect width="8" height="8" class="hatch-bg"/>
             <line x1="0" y1="0" x2="0" y2="8" class="hatch-line"/>
           </pattern>
+          <pattern v-for="k in ['inside','outside']" :key="k" :id="'fp-blind-'+k" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="5" height="5" fill="#fff"/>
+            <rect :width="k=='inside' ? 1.3 : 2.8" height="5" class="blind-line"/>
+          </pattern>
         </defs>
 
         <g class="fp-static">
@@ -98,6 +102,9 @@
 
           <polygon v-for="(w,i) in ghost_bands" :key="'gb'+i" :points="poly(w.band)" class="ghost-band"/>
           <polygon v-for="r in ghost_rooms" :key="'g'+r.id" :points="poly(r.points)" class="ghost"/>
+
+          <!-- overhangs and walls beside windows, under the house -->
+          <template v-for="s in level_shades" :key="'su'+s.key"><polygon v-if="s.under" :points="poly(s.points)" :class="['shade', 'shade-'+s.kind]"><title>{{ s.title }}</title></polygon></template>
 
           <!-- outlines under the wall fills, so only the outside edge of the walls is left showing -->
           <polygon v-for="(w,i) in level_bands" :key="'bo'+i" :points="poly(w.band)" class="band-outline"/>
@@ -117,10 +124,11 @@
 
           <line v-for="(h,i) in level_hidden_walls" :key="'hw'+i" :x1="sx(h.x1)" :y1="sy(h.y1)" :x2="sx(h.x2)" :y2="sy(h.y2)" class="wall wall-hidden"/>
 
+          <template v-for="s in level_shades" :key="'sh'+s.key"><polygon v-if="!s.under" :points="poly(s.points)" :class="['shade', 'shade-'+s.kind]"><title>{{ s.title }}</title></polygon></template>
           <polygon v-for="r in level_radiators" :key="'rad'+r.rad.id" :points="poly(r.rect)"
-            :class="['radiator', {selected: selected_radiator && selected_radiator.rad===r.rad}]"><title>{{ radiator_title(r.room, r.rad, r.index) }}</title></polygon>
+            :class="['radiator', {coil: r.rad.model=='fancoil', assumed: r.assumed, selected: selected_radiator && selected_radiator.rad===r.rad}]"><title>{{ radiator_title(r.room, r.rad, r.index) }}</title></polygon>
           <polygon v-if="rad_ghost && radiator_rect(rad_ghost.room, rad_ghost.rad)" :points="poly(radiator_rect(rad_ghost.room, rad_ghost.rad))" class="radiator radiator-ghost"/>
-          <template v-for="r in level_radiators" :key="'rl'+r.rad.id"><text v-if="radiator_label(r)" class="radiator-label" :transform="radiator_label(r).transform">{{ radiator_label(r).text }}</text></template>
+          <template v-for="r in level_radiators" :key="'rl'+r.rad.id"><text v-if="radiator_label(r)" :class="['radiator-label', {coil: r.rad.model=='fancoil'}]" :transform="radiator_label(r).transform">{{ radiator_label(r).text }}</text></template>
 
           <polygon v-if="selected_room && selected_room.level==level.id" :points="poly(selected_room.points)" class="room-selected"/>
           <line v-if="selected_wall" :x1="sx(selected_wall.x1)" :y1="sy(selected_wall.y1)" :x2="sx(selected_wall.x2)" :y2="sy(selected_wall.y2)" class="wall-selected"/>
@@ -233,8 +241,10 @@
         <label title="Colour rooms by heat loss per m²"><input type="checkbox" v-model="show_heat"> Heat map</label>
       </div>
 
-      <div class="fp-legend" v-if="tab=='cooling' && cooling_paint">
+      <div class="fp-legend fp-legend-choice" v-if="tab=='cooling' && cooling_paint">
+        <span class="fp-toggle" role="group" aria-label="Temperatures shown"><button :class="{active: !cooling_paint.air}" :aria-pressed="!cooling_paint.air" @click="cooling_show_air(false)" title="The mean of the air and the surfaces round it">As felt</button><button :class="{active: cooling_paint.air}" :aria-pressed="cooling_paint.air" @click="cooling_show_air(true)" title="As a thermostat reads it">Air</button></span>
         <span>{{ cooling_paint.from }}</span><div class="fp-legend-bar"></div><span>{{ cooling_paint.to }}</span>
+        <span class="fp-key" v-if="cooling_key.length"><span v-for="k in cooling_key" :key="k[0]"><i :class="'key-'+k[0]"></i>{{ k[1] }}</span></span>
       </div>
       <div class="fp-legend" v-else-if="show_heat && calc">
         <span>0</span><div class="fp-legend-bar"></div><span>{{ max_wm2 }}+ W/m²</span>
@@ -363,7 +373,7 @@
                   <select v-model="rad.speed" @change="commit" title="Fan speed at design conditions" aria-label="Fan speed"><option v-for="s in ['low','medium','high']" :key="s" :value="s">{{ s }} fan</option></select>
                   <div class="fp-unit"><input type="number" step="0.1" min="0" v-model.number="rad.wk[rad.speed]" @change="commit"><span>W/K</span></div>
                 </template>
-                <button v-if="!radiator_rect(selected_room, rad)" class="fp-link fp-place" @click="start_place_radiator(selected_room, rad)" title="Not on the plan yet, click then click against a wall to place it">Place on plan</button>
+                <button v-if="!radiator_rect(selected_room, rad)" class="fp-link fp-place" @click="start_place_radiator(selected_room, rad)" title="Drawn at an assumed place. Drag it on the plan, or click here and then against a wall">Set its place</button>
                 <span class="fp-rad-out">{{ room_calc(selected_room).radiators[i] ? fmt(room_calc(selected_room).radiators[i].heat) : '' }} W</span>
               </div>
             </div>
@@ -527,10 +537,10 @@
             <p class="fp-muted">W per degree between the mean water and the room: the datasheet output divided by that difference. 1460 W with 45/40°C water and 20°C air is 1460 / 22.5 = 64.9 W/K.</p>
           </template>
           <div class="fp-buttons">
-            <button @click="unplace_radiator(selected_radiator.rad); sel={kind:'room', id:selected_radiator.room.id}">Take off plan</button>
+            <button @click="unplace_radiator(selected_radiator.rad)" v-if="radiator_rect(selected_radiator.room, selected_radiator.rad)" title="Draw it at an assumed place again">Forget its place</button>
             <button class="danger" @click="delete_selection">Delete</button>
           </div>
-          <p class="fp-muted">Drag to move it along the walls or into another room. Taking it off the plan keeps it in the room's radiator list.</p>
+          <p class="fp-muted"><template v-if="!radiator_rect(selected_radiator.room, selected_radiator.rad)">Its place is assumed. </template>Drag to move it along the walls or into another room.</p>
         </template>
 
         <!-- Window or door -->
@@ -1157,17 +1167,17 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/ufh.js?v=50"></script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=50"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=50"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=50"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=50"></script>
-<script type="text/javascript" src="floorplan/ufh_designer.js?v=50"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=50"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=50"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=50"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=50"></script>
-<script type="text/javascript" src="cooling/cooling_panel.js?v=50"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=50"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=58"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=58"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=58"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=58"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=58"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=58"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=58"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=58"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=58"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=58"></script>
+<script type="text/javascript" src="cooling/cooling_panel.js?v=58"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=58"></script>
 </body>
 </html>

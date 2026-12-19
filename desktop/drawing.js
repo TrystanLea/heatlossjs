@@ -122,8 +122,9 @@ function plan_drawing(plan, floor, edges) {
             line(sx(op.x-d[0]*l), sy(op.y-d[1]*l), sx(op.x+d[0]*l), sy(op.y+d[1]*l), 7, [255,0,0]);
         });
         rooms.forEach(function(r) {
-            r.radiators.forEach(function(rad) {
-                var rect = M.radiator_rect(r, rad, 0.1);
+            var places = M.radiator_places(plan, r);
+            r.radiators.forEach(function(rad, i) {
+                var rect = places[i] && M.radiator_rect(r, { length: rad.length, place: places[i].place }, 0.1);
                 if (rect) { polygon(poly(rect), [120,20,90]); used.radiators = true; }
             });
         });

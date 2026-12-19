@@ -4,7 +4,7 @@
 // read(plan, weather): { input, design, names, uses, types, leaks, assumed, notes }. plan: from plan_file.read(), and not changed
 //   leaks:   { room id: air changes an hour from the air test }, part of its infiltration
 //   input:   for cooling_model.run(), with cooling that has no limit, to find the loads
-//   design:  { units: [{ room, setpoint, coils: W/K, limit: W, from: "entered", "fan coils" or null }], system, cooling }
+//   design:  { units: [{ room, setpoint, wk: W/K of its fan coils on the plan, gives: W at the setpoint }], system, cooling }
 //            cooling: to put in input.cooling to check the units on the plan. Rooms with no unit are left without
 //   names:   { room id: name }
 //   uses:    { room id: use }
@@ -14,8 +14,8 @@
 //
 // What the heating calculation has no need for is kept under plan.cooling, all of it optional but the place:
 //   site:    { lat, lon, horizon, ground: { mean, swing, warmest_day } }
-//   house:   { horizon, reveal, frame, people_home, open, measures, build: { wall, roof, floor, inside, upper }, insulation, ventilation_rate, bedroom_doors }
-//   rooms:   { room id: { use, people, gains, cooled, setpoint, limit, roof: { tilt, azimuth } } }
+//   house:   { horizon, reveal, frame, people_home, open, measures, build: { wall, roof, floor, inside, upper }, insulation, ventilation_rate, bedroom_doors, setpoint }
+//   rooms:   { room id: { use, people, gains, cooled, setpoint, roof: { tilt, azimuth } } }
 //   windows: { opening id: { g, panes, glass, frame, opening, open, shading, measures } }
 //            rooflights are extra areas under a room, with the id "room id/place in the list": also { width, height, count, tilt, azimuth }
 //            opening: "fixed" or { kind, width, height, z, hung: "side" or "top", angle }, angle: the most it opens, for the checks
@@ -24,9 +24,11 @@
 //   types:   { element type: { build: "light", "medium" or "heavy", insulation, layers, g, panes, rooflight: true } }
 //            insulation: one of INSULATION, as dense ones store heat too
 //   stairs:  [{ a, b, area }], by room id
+//   heating: { thermostat: room id, setpoint }, the one thermostat that runs the heating. Other rooms get the temperatures on the plan while it calls
 //   checks:  see cooling_checks.js
 //   system:  { flow, back, pump, hot_water: [from, to], margin, basis }, water in C, pump: most cooling it gives in W
-//            a room's limit, in W, is used over that of its fan coils. margin and basis are for the page
+//            what cools a room is its fan coils, kept with its radiators in the plan. margin and basis are for the page
+//   setpoint: C that cooled rooms are held at, the house's for rooms without their own
 // Settings of a window or room are used over those of its type, and those over the house's.
 //
 // Requires: floorplan_model.js
@@ -48,6 +50,24 @@ var cooling_plan = (function() {
     var SYSTEM = { flow: 10, back: 15, pump: null, hot_water: null, margin: 0.2, basis: "peak" };
     var STAIRS = 3;                 // m2 of opening round a flight of stairs
     var WIND_EXPOSURE = 0.07;       // infiltration through the year over that at 50 Pa, as PHPP
+
+    // Heating is off above 15 C outdoors, and for a day after any cooling, so the house does not go from one to the other and back
+    var HEATING = { setpoint: 20, off_above: 15, rest: 24 };
+
+    // The room with the heating thermostat: as set, or the largest living room, or the largest heated room. null if none is heated
+    function thermostat_room(rooms, uses, chosen) {
+        var heated = rooms.filter(function(r) { return r.heated; }), living = heated.filter(function(r) { return uses[r.id]==="living"; });
+        var set = heated.filter(function(r) { return r.id===chosen; })[0];
+        return set || (living.length ? living : heated).reduce(function(a, r) { return !a || r.area>a.area ? r : a; }, null);
+    }
+
+    // The house's set temperature. Plans from before it had one gave it to every cooled room: theirs if they agree
+    function house_setpoint(c) {
+        var own = ((c || {}).house || {}).setpoint, rooms = (c || {}).rooms || {};
+        if (own>0) return 1*own;
+        var list = Object.keys(rooms).filter(function(id) { return rooms[id].cooled; }).map(function(id) { return 1*rooms[id].setpoint; });
+        return list[0]>0 && list.every(function(t) { return t===list[0]; }) ? list[0] : SETPOINT;
+    }
 
     // Ways of working a window
     var OPEN = {
@@ -216,6 +236,8 @@ var cooling_plan = (function() {
             }
             return sides[k];
         }
+        var canopies = {};                          // those fixed to the house, as one may go on round a corner
+        for (var id in set.windows) { var fixed = set.windows[id].shading; if (fixed && !fixed.sun && fixed.canopy) canopies[id] = fixed.canopy; }
         function window_of(op, w, room, type) {
             var s = set.windows[op.id] || {}, t = set.types[type] || {}, U = U_of(type), W = 1*op.width, H = 1*op.height, where = name(room)+", "+type+" ("+op.id+")", use = uses[room];
             var slide = /slid|patio|french|bi.?fold/i.test(type) || op.kind==="door" && W>=1.4, solid = op.kind==="door" && !slide;
@@ -250,6 +272,13 @@ var cooling_plan = (function() {
             var reveal = first(house.reveal, Math.min(0.25, (w.thick || 0.3)/2));
             out.shading = s.shading && s.shading.sun ? s.shading : Object.assign({ reveal: reveal, horizon: first((c.site || {}).horizon, house.horizon) }, s.shading);
             if (!(s.shading && s.shading.sun)) {
+                ["overhang", "canopy"].forEach(function(part) {     // they end where the wall does. Awnings, in measures, are as entered
+                    var over = out.shading[part];
+                    if (!over) return;
+                    var room_for = M.overhang_room(op, w, a.walls, plan, part==="canopy" ? canopies : null), l = Math.min(1*over.left || 0, room_for.left), r = Math.min(1*over.right || 0, room_for.right);
+                    if (l<(1*over.left || 0) || r<(1*over.right || 0)) assume("Overhangs and canopies wider than the wall", "end 0.3 m past it", where);
+                    out.shading[part] = Object.assign({}, over, { left: l, right: r });
+                });
                 if ((s.shading || {}).reveal===undefined && house.reveal===null) assume("Glass set back from the wall's face", Math.round(reveal*1000)+" mm", where);
                 if ((s.shading || {}).horizon===undefined && (c.site.horizon===undefined) && (c.house || {}).horizon===undefined) assume("Surroundings", "hide the lowest "+house.horizon+"° of sky all round", where);
                 if (!s.shading) assume("Overhangs, canopies and fins", "none", where);
@@ -412,16 +441,23 @@ var cooling_plan = (function() {
         var transfers = transfer_air(all, links, surplus/volume);
 
         // ---- cooling, and what is under the floor
-        var units = [], design = [], system = Object.assign({}, SYSTEM, c.system), water = (system.flow+system.back)/2;
+        var units = [], design = [], system = Object.assign({}, SYSTEM, c.system), water = (system.flow+system.back)/2, house_set = house_setpoint(c);
         all.forEach(function(r) {
             var s = set.rooms[r.id] || {};
             if (!s.cooled) return;
-            if (!(s.setpoint>0)) assume("Cooling set to", SETPOINT+" °C", name(r.id));
-            units.push({ room: r.id, setpoint: s.setpoint>0 ? 1*s.setpoint : SETPOINT });
+            if (!(s.setpoint>0) && !(house.setpoint>0)) assume("Cooling set to", house_set+" °C", name(r.id));
+            units.push({ room: r.id, setpoint: s.setpoint>0 ? 1*s.setpoint : house_set });
             // what its fan coils take from the air: W/K as entered for heating, over the difference between room and water
             var setpoint = units[units.length-1].setpoint, coils = by_id[r.id].radiators.reduce(function(sum, q) { return sum + (q.model==="fancoil" ? 1*(q.wk || {})[q.speed || "low"] || 0 : 0); }, 0);
-            design.push({ room: r.id, setpoint: setpoint, coils: coils, limit: s.limit>0 ? 1*s.limit : coils*Math.max(0, setpoint-water), from: s.limit>0 ? "entered" : coils>0 ? "fan coils" : null });
+            design.push({ room: r.id, setpoint: setpoint, wk: coils, gives: coils*Math.max(0, setpoint-water) });
         });
+        var heating = Object.assign({}, HEATING), caller = thermostat_room(list, uses, (c.heating || {}).thermostat);
+        if (caller) {
+            heating.thermostat = caller.id;
+            if ((c.heating || {}).setpoint>0) heating.setpoint = 1*c.heating.setpoint;
+            caller.heat_to = heating.setpoint;
+            if (!c.heating) assume("Heating", "run by one thermostat at "+heating.setpoint+" °C, and off above "+heating.off_above+" °C outdoors", name(caller.id));
+        }
         var ground = c.site.ground;
         if (!ground) {
             var mean = weather && weather.T.length>=8760 ? weather.T.reduce(function(s, x) { return s+x; }, 0)/weather.T.length : 1*T.ground;
@@ -433,9 +469,9 @@ var cooling_plan = (function() {
         return {
             input: { site: Object.assign({ lat: c.site.lat, lon: c.site.lon, ground: ground }, c.site.wind_share!==undefined && { wind_share: c.site.wind_share }), weather: weather, rooms: list, elements: elements, windows: windows, links: links,
                      ventilation: { recovery: en ? Math.min(1, Math.max(0, (1*vent.heat_recovery || 0)/100)) : 0, transfers: transfers },
-                     cooling: Object.assign({ units: units }, c.cooling) },
+                     heating: heating, cooling: Object.assign({ units: units }, c.cooling) },
             design: { units: design, system: Object.assign({ water: water }, system),
-                      cooling: Object.assign({ units: design.filter(function(u) { return u.limit>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, limit: u.limit }; }) },
+                      cooling: Object.assign({ units: design.filter(function(u) { return u.gives>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, wk: u.wk, water: water }; }) },
                                              c.cooling, { pump: system.pump>0 ? 1*system.pump : null, blocked_hours: system.hot_water }) },
             names: a.names, uses: uses, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
@@ -465,7 +501,7 @@ var cooling_plan = (function() {
         }).filter(function(t) { return t.flow>0.01; });
     }
 
-    return { read: read, guess_use: guess_use, is_inside: is_inside, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
+    return { read: read, house_setpoint: house_setpoint, guess_use: guess_use, is_inside: is_inside, typical_gains: typical_gains, layers_for: layers_for, HOUSE: HOUSE, SYSTEM: SYSTEM, OPEN: OPEN, BUILDS: BUILDS, INSULATION: INSULATION, GLASS: GLASS };
 })();
 
 if (typeof module!=="undefined" && module.exports) module.exports = cooling_plan;

@@ -202,12 +202,70 @@ var app = Vue.createApp({
         level_radiators: function() {
             var self = this, list = [];
             this.level_rooms.forEach(function(room) {
+                var places = M.radiator_places(self.plan, room);
                 room.radiators.forEach(function(rad, i) {
-                    var rect = self.radiator_rect(room, rad);
-                    if (rect) list.push({ room: room, rad: rad, index: i, rect: rect });
+                    var rect = places[i] && self.radiator_rect(room, { length: rad.length, place: places[i].place });
+                    if (rect) list.push({ room: room, rad: rad, index: i, rect: rect, assumed: places[i].assumed });
                 });
             });
             return list;
+        },
+        // Blinds, awnings and what else shades the windows, drawn at each: { key, kind, points, title }
+        level_shades: function() {
+            if (!cooling) return [];
+            var self = this, list = [], roofs = [], canopies = cooling.canopies(this.plan);
+            this.level_opening_shapes.forEach(function(o) {
+                var w = self.opening_host(o.op);
+                if (!w || w.kind!='external' || w.boundary!='external') return;
+                var t = M.along(w, o.op.x, o.op.y), h = o.op.width/2, thin = Math.max(0.1, 7/self.view.scale), gap = Math.max(0.03, 2/self.view.scale);
+                // to the left looking out is towards lower positions along the wall, or higher
+                var left = w.ny*w.ax-w.nx*w.ay>0 ? 1 : -1;
+                function box(a, b, from, to) { return [M.line_point(w, t+a, from), M.line_point(w, t+b, from), M.line_point(w, t+b, to), M.line_point(w, t+a, to)]; }
+                cooling.shades_of(self.plan, o.op).forEach(function(s, i) {
+                    var points, out = w.thick;
+                    if (s.kind=='inside') points = box(-h, h, gap, gap+thin);
+                    else if (s.kind=='outside') points = box(-h, h, out+gap, out+gap+thin);
+                    else if (self.tab!='cooling') return;       // these reach far out, and matter only there
+                    else if (s.kind=='wall') {
+                        var side = (s.side=='left' ? left : -left), at = side*(h+s.gap);
+                        points = box(at, at+side*thin, out, out+s.depth);
+                    }
+                    else {      // often one over several windows, each with its part of it: drawn as one
+                        var l = s.left, r = s.right, turn_l = null, turn_r = null;
+                        if (s.ends) {
+                            var room_for = M.overhang_room(o.op, w, self.level_walls, self.plan, s.ends=='canopy' ? canopies : null);
+                            l = Math.min(l, room_for.left); r = Math.min(r, room_for.right);
+                            // round a corner the two meet on a slant, from the corner of the house
+                            if (room_for.corner_left!==null && l>room_for.corner_left) turn_l = room_for.corner_left;
+                            if (room_for.corner_right!==null && r>room_for.corner_right) turn_r = room_for.corner_right;
+                        }
+                        var a = M.line_point(w, 0, out), roof = { key: o.op.id+"/"+i, face: [w.nx, w.ny, a[0]*w.nx+a[1]*w.ny], wall: w, out: out, depth: s.depth, title: s.title,
+                                                                  lo: t-h-(left>0 ? r : l), hi: t+h+(left>0 ? l : r) };
+                        var turn_lo = left>0 ? turn_r : turn_l, turn_hi = left>0 ? turn_l : turn_r;
+                        roof.in_lo = turn_lo===null ? roof.lo : t-h-turn_lo; roof.in_hi = turn_hi===null ? roof.hi : t+h+turn_hi;
+                        roofs = roofs.filter(function(q) {
+                            var same = q.title==roof.title && q.face.every(function(x, k) { return Math.abs(x-roof.face[k])<0.01; }) && q.lo<=roof.hi+0.01 && q.hi>=roof.lo-0.01;
+                            if (same && q.lo<roof.lo) { roof.lo = q.lo; roof.in_lo = q.in_lo; }
+                            if (same && q.hi>roof.hi) { roof.hi = q.hi; roof.in_hi = q.in_hi; }
+                            return !same;
+                        });
+                        roofs.push(roof);
+                        return;
+                    }
+                    list.push({ key: o.op.id+"/"+i, kind: s.kind, under: s.kind=='wall', points: points, title: s.title });
+                });
+            });
+            return list.concat(roofs.map(function(q) {
+                function p(at, from) { return M.line_point(q.wall, at, from); }
+                return { key: q.key, kind: 'roof', under: true, points: [p(q.in_lo, q.out), p(q.in_hi, q.out), p(q.hi, q.out+q.depth), p(q.lo, q.out+q.depth)], title: q.title };
+            }));
+        },
+        // What the key of the cooling tab has to explain
+        cooling_key: function() {
+            var has = {};
+            this.level_radiators.forEach(function(r) { has[r.rad.model=='fancoil' ? 'coil' : 'radiator'] = true; if (r.assumed) has.assumed = true; });
+            this.level_shades.forEach(function(s) { has[s.kind] = true; });
+            return [['radiator','radiator'],['coil','fan coil'],['inside','inside blind'],['outside','outside blind'],['roof','overhang or awning'],['assumed','place assumed, drag it']].filter(function(k) { return has[k[0]]; });
         },
         selected_radiator: function() {
             var s = this.sel;
@@ -354,7 +412,7 @@ var app = Vue.createApp({
                 var emitters = room.radiators.map(function(rad, i) {
                     var coil = rad.model=='fancoil', notes = [];
                     if (coil) notes.push(rad.speed+" fan, "+self.fmt(fan_coil_wk(rad),1)+" W/K");
-                    if (!M.radiator_edge(room, rad)) notes.push("not on the plan");
+                    if (!M.radiator_edge(room, rad)) notes.push("place assumed");
                     return { key: 'r'+i, rad: rad, name: rad.name || (coil ? "Fan coil" : "Radiator"), heat50k: coil || rad.model=='linear' ? null : rad.heat50k,
                              heat: heat(rc.radiators[i]), note: notes.join(", ") };
                 }).concat(room.ufh.map(function(u, i) {
@@ -816,7 +874,7 @@ var app = Vue.createApp({
             var lines = [{text: r.name, cls: 'name'}];
             var rc = this.room_calc(r), paint = this.painted(r);
             if (paint) {
-                lines.push({text: paint.text, cls: 'watts'});
+                lines.push({text: width_px<100 && paint.short || paint.text, cls: 'watts'});
                 if (paint.sub && height_px>70) lines.push({text: paint.sub, cls: 'sub'});
             } else if (!r.heated) {
                 lines.push({text: "unheated", cls: 'sub'});
@@ -859,7 +917,7 @@ var app = Vue.createApp({
         radiator_title: function(room, rad, i) {
             var rc = this.room_calc(room);
             var out = rc && rc.radiators[i] ? " · "+this.fmt(rc.radiators[i].heat)+" W" : "";
-            return rad.name+out;
+            return rad.name+out+(M.radiator_edge(room, rad) ? "" : " · place assumed, drag it to where it goes");
         },
         // Type and size written along the room side of a radiator, left out when zoomed out too far to read
         radiator_label: function(r) {
@@ -1421,7 +1479,7 @@ var app = Vue.createApp({
             }
             else if (d.type=='radiator') {
                 // radiators can be dragged along walls and into other rooms
-                var rp = this.radiator_position(p, d.rad.length);
+                var rp = this.radiator_position(p, d.rad.length || 1.0);
                 if (rp) {
                     if (rp.room!==d.room) {
                         d.room.radiators.splice(d.room.radiators.indexOf(d.rad), 1);
@@ -2114,6 +2172,7 @@ var app = Vue.createApp({
             this.level_id = op.level;
             this.select({ kind:'opening', id:op.id });
         },
+        cooling_show_air: function(on) { cooling.show_air(on); },
         cooling_pick: function(s) {
             if (s.kind=='opening') this.goto_opening(s.id); else this.goto_room(this.room_by_id(s.id));
         },

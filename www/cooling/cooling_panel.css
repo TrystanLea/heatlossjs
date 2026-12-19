@@ -2,6 +2,7 @@
 .cp-card { border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 14px; }
 .cp-card h3 { margin-top: 0; }
 .cp-card .fp-stats { margin-bottom: 10px; }
+.cp-shown { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
 .cp-old { opacity: 0.45; }
 .cp-results th[colspan] { text-align: center; }
 .cp-before { color: var(--muted); }
@@ -14,6 +15,7 @@
 .cp-fixed summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0 8px; }
 .cp-rooms select, .cp-rooms input[type=number], .cp-types select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 5px; background: #fff; max-width: 100%; }
 .cp-rooms input[type=number] { width: 56px; text-align: right; }
+.cp-rooms input.cp-follows:not(:focus) { color: var(--muted); }
 .cp-assumed { margin: 0; padding-left: 18px; line-height: 1.45; font-size: 13px; }
 .cp-assumed li { margin-bottom: 5px; }
 .cp-chart { display: block; width: 100%; height: auto; touch-action: pan-y; }
@@ -31,6 +33,7 @@
 .cp-units input.cp-short { border-color: var(--short); }
 .cp-units .cp-hot { color: var(--short); }
 .cp-coil { padding: 0; font-size: 12px; }
+.cp-coil-row { display: flex; align-items: center; gap: 2px; margin-bottom: 2px; }
 
 .cp-check td { vertical-align: top; }
 .cp-in, .cp-out { white-space: nowrap; font-weight: 600; font-size: 12px; }

@@ -42,8 +42,11 @@
 //           share: of the sun's heat let through. when: { months, reaches, running, hours }, left out for always
 //   links: [{ a, b, kind: "door", "open" or "stairs", width, height, area, open }]   open: hours a door stands open
 //   ventilation: { recovery, bypass_above, transfers: [{ a, b, flow }] }
-//   heating: { setpoint, below } or null       below: runs when the last day outdoors averaged less
-//   cooling: { units: [{ room, limit, setpoint }], pump, sensible, eer, fan, months, blocked_hours }
+//   heating: { setpoint, below, off_above, thermostat, rest } or null
+//            below: runs when the last day outdoors averaged less. off_above: and while it is no warmer than this outdoors
+//            thermostat: the room that calls for heat for the whole house, or null for one in each room
+//            rest: hours with no heating after any cooling
+//   cooling: { units: [{ room, limit, wk, water, setpoint }], pump, sensible, eer, fan, months, blocked_hours }
 //   glazing, options: see DEFAULTS
 // }
 var cooling_model = (function() {
@@ -62,8 +65,9 @@ var cooling_model = (function() {
     var DEFAULTS = {
         site: { ground_reflectance: 0.106, wind_share: 0.4, clock: "UK", ground: null },
         ventilation: { recovery: 0, bypass_above: 21.5, transfers: [] },
-        heating: { setpoint: 20, below: 14 },
+        heating: { setpoint: 20, below: 14, off_above: null, thermostat: null, rest: 0 },
         // sensible: share of the cooling that cools the air, the rest dries it. eer: cooling over electricity
+        // wk: W a unit takes for each degree that its room's air is above its water, which is at `water` C. Or limit, or both
         // fan: W for each unit. limit: W that its unit takes from a room's air. pump: W in all, drying too. Null for no limit
         // A pump that is short gives every room the same, but none more than it needs. months: [first, last], null for all year
         cooling: { units: [], pump: null, sensible: 0.8, eer: 4, fan: 30, months: null, blocked_hours: null },
@@ -445,7 +449,8 @@ var cooling_model = (function() {
             else fail("Link "+l.a+" to "+l.b+" has an unknown kind");
         });
         seen = {};
-        set.cooling.units.forEach(function(u) { unique(seen, u.room, "Cooling unit in"); room(u.room, "Cooling unit"); number(u.setpoint, "Cooling set temperature for "+u.room); });
+        set.cooling.units.forEach(function(u) { unique(seen, u.room, "Cooling unit in"); room(u.room, "Cooling unit"); number(u.setpoint, "Cooling set temperature for "+u.room); if (u.wk) { number(u.wk, "Cooling unit's W/K in "+u.room); number(u.water, "Cooling water in "+u.room); } });
+        if (set.heating && set.heating.thermostat!==null) room(set.heating.thermostat, "Heating thermostat");
         var flows = {};
         input.rooms.forEach(function(r) { flows[r.id] = (r.supply || 0) - (r.extract || 0); });
         set.ventilation.transfers.forEach(function(t) { room(t.a, "Transfer air"); room(t.b, "Transfer air"); number(t.flow, "Transfer air flow"); flows[t.a] -= t.flow; flows[t.b] += t.flow; });
@@ -544,8 +549,8 @@ var cooling_model = (function() {
         function is_shut(l, h) { return l.door && !between(h, l.door); }
         var transfers = set.ventilation.transfers.map(function(t) { return { a: ix[t.a], b: ix[t.b], g: t.flow/1000*AIR }; });
         var drawn = sum(rooms, function(q) { return q.extract; }) || 1;
-        var units = set.cooling.units.map(function(u) { return ix[u.room]; }), hold_at = new Float64Array(N), limit = new Float64Array(N), warm = new Float64Array(N);
-        set.cooling.units.forEach(function(u) { hold_at[ix[u.room]] = u.setpoint; limit[ix[u.room]] = u.limit>0 ? u.limit : Infinity; });
+        var units = set.cooling.units.map(function(u) { return ix[u.room]; }), hold_at = new Float64Array(N), limit = new Float64Array(N), warm = new Float64Array(N), wk = new Float64Array(N), water = new Float64Array(N);
+        set.cooling.units.forEach(function(u) { hold_at[ix[u.room]] = u.setpoint; limit[ix[u.room]] = u.limit>0 ? u.limit : Infinity; if (u.wk>0) { wk[ix[u.room]] = u.wk; water[ix[u.room]] = u.water; } });
         var pump = set.cooling.pump>0 ? set.cooling.pump : Infinity;
 
         // ---- results
@@ -559,7 +564,7 @@ var cooling_model = (function() {
         var X0 = new Float64Array(N2).fill(20), T = new Float64Array(N).fill(20), P = new Float64Array(N);
         var M = new Float64Array(N2*N2), R = new Float64Array(N2), tin = new Float64Array(N), chill = new Float64Array(N), cold_air = new Float64Array(N);
         var cap = rooms.map(function(q) { return q.volume*AIR/DT; }).concat(input.rooms.map(function(q) { return q.area*o.furniture*1000/DT; }));
-        var mean24 = w.T[0]+warmer, stored = 0;
+        var mean24 = w.T[0]+warmer, stored = 0, cooled_at = -Infinity, caller = set.heating && set.heating.thermostat!==null ? ix[set.heating.thermostat] : undefined;
         function energy() {
             return sum(stacks, function(q) { for (var j=0, e=0; j<q.n; j++) e += q.T[j]*q.C[j]; return q.area*e; })*DT +
                    cap.reduce(function(a, x, r) { return a + X0[r]*x; }, 0)*DT;
@@ -720,8 +725,8 @@ var cooling_model = (function() {
             // heat that has to be added to a room's air for the sums to balance
             function shortfall(r) { for (var c=0, x=-R[r]; c<N2; c++) x += M[r*N2+c]*X[c]; return x; }
 
-            // ---- heating, in any room that would fall below its setting in the cold part of the year
-            if (set.heating && mean24<set.heating.below) {
+            // ---- heating, in any room that would fall below its setting in the cold part of the year. With one thermostat, only while its room calls
+            if (set.heating && mean24<set.heating.below && !(set.heating.off_above!==null && To>set.heating.off_above) && k-cooled_at>=set.heating.rest*STEPS && (caller===undefined || X[caller]<at_hour(rooms[caller].heat_to, h)-1e-6)) {
                 var cold = [];
                 for (r=0; r<N; r++) warm[r] = at_hour(rooms[r].heat_to, h);
                 for (var pass=0; pass<3; pass++) {
@@ -740,32 +745,46 @@ var cooling_model = (function() {
             // ---- cooling, never while any room is heated: hold each room with a unit at its setting, or give it all the unit has
             if (units.length && !heated && in_months(date.getUTCMonth()+1, set.cooling.months) && !(set.cooling.blocked_hours && between(h, set.cooling.blocked_hours))) {
                 var budget = pump*set.cooling.sensible, alone = R.slice(), passive = X, most = Infinity, wants = new Float64Array(N), given = 0;
+                // what a unit can take from a room's air at a temperature
+                var gives = function(r, t) { return wk[r] ? min(limit[r], max(0, wk[r]*(t-water[r]))) : limit[r]; };
+                // a coil that cannot hold its room runs flat out, and takes more the warmer the room gets: solved with the rest, by `flat`
+                var flat = [], steady = new Float64Array(N);
+                var let_go = function() { flat.forEach(function(r) { M[r*N2+r] -= wk[r]; }); flat = []; R.set(alone); };
                 // give each room what it needs, up to its unit's limit and the most that the heat pump leaves for any one
                 for (var go=0; go<6; go++) {
                     var hold = units.filter(function(r) { return passive[r]>hold_at[r]; });
-                    R.set(alone); X = passive; cold_air.fill(0);
+                    let_go(); X = passive; cold_air.fill(0);
                     while (hold.length) {
                         X = solve(M, R, N2, hold, hold_at);
                         var need = new Float64Array(N);
                         hold.forEach(function(r) { need[r] = -shortfall(r); });
-                        var over = hold.filter(function(r) { return need[r]>min(limit[r], most); });
+                        var over = hold.filter(function(r) { return need[r]>min(gives(r, hold_at[r]), most); });
                         // a room next to a cooled one may not need its unit after all: let it drift below the setting
                         var idle = over.length ? [] : hold.filter(function(r) { return need[r]<-1e-6; });
                         if (!over.length && !idle.length) { hold.forEach(function(r) { cold_air[r] = wants[r] = max(0, need[r]); }); break; }
-                        over.forEach(function(r) { cold_air[r] = min(limit[r], most); if (go===0 || limit[r]<=most) wants[r] = cold_air[r]; R[r] -= cold_air[r]; });
+                        over.forEach(function(r) {
+                            if (wk[r] && !steady[r] && gives(r, hold_at[r])<most) { flat.push(r); M[r*N2+r] += wk[r]; R[r] += wk[r]*water[r]; return; }
+                            cold_air[r] = min(steady[r] || limit[r], most);
+                            if (go===0 || limit[r]<=most) wants[r] = cold_air[r];
+                            R[r] -= cold_air[r];
+                        });
                         hold = hold.filter(function(r) { return over.indexOf(r)<0 && idle.indexOf(r)<0; });
                         if (!hold.length) X = solve(M, R, N2);
                     }
+                    // a coil flat out that would pass its limit, or its share of the heat pump, gets just that
+                    var past = flat.filter(function(r) { cold_air[r] = wk[r]*(X[r]-water[r]); wants[r] = min(limit[r], cold_air[r]); return cold_air[r]>min(limit[r], most)*1.0001; });
                     given = cold_air.reduce(function(a, x) { return a+x; }, 0);
+                    if (past.length) { past.forEach(function(r) { steady[r] = limit[r]<Infinity ? limit[r] : cold_air[r]; }); continue; }
                     if (given<=budget*1.0001) break;
                     most = level(wants, budget);
                 }
                 if (given>budget*1.0001) {      // still a little over, as rooms warm each other
-                    R.set(alone);
+                    let_go();
                     for (r=0; r<N; r++) { cold_air[r] *= budget/given; R[r] -= cold_air[r]; }
                     X = solve(M, R, N2);
                 }
                 var all = cold_air.reduce(function(a, x) { return a+x; }, 0);
+                if (all>0) cooled_at = k;
                 if (real && all>0) {
                     total.cooling += all*DT; out.total_cooling[hour] += all/STEPS;
                     electricity += (all/set.cooling.sensible/set.cooling.eer + set.cooling.fan*cold_air.filter(function(x) { return x>0; }).length)*DT;

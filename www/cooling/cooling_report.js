@@ -149,9 +149,9 @@ var cooling_report = (function() {
         if (loads) {
             var s = x.sizing, sys = q.design.system, by = {};
             x.rows.forEach(function(r) { by[r.id] = r; });
-            html = table(["Room", "#Air held at", "#Highest load", "When", "#With margin", "#Unit gives", "#Air reaches with it"], s.rooms.map(function(u) {
+            html = table(["Room", "#Air held at", "#Highest load", "When", "#With margin", "#Fan coils give at that", "#Air reaches with it"], s.rooms.map(function(u) {
                 var r = by[u.id];
-                return [esc(u.name), u.setpoint+" °C", r.load===null ? "–" : "<b>"+whole(r.load)+" W</b>", r.load===null ? "–" : when(r.load_at), whole(u.need)+" W", u.has>0 ? whole(u.has)+" W" : "no unit", u.reaches===null ? "–" : u.reaches.toFixed(1)+" °C"+(u.over ? "<br><small>"+u.over+" h over</small>" : "")];
+                return [esc(u.name), u.setpoint+" °C", r.load===null ? "–" : "<b>"+whole(r.load)+" W</b>", r.load===null ? "–" : when(r.load_at), whole(u.need)+" W", u.has>0 ? whole(u.has)+" W" : "none", u.reaches===null ? "–" : u.reaches.toFixed(1)+" °C"+(u.over ? "<br><small>"+u.over+" h over</small>" : "")];
             }), ["All together", "", whole(x.active.peak.cooling.value)+" W", when(x.active.peak.cooling.time), "", "", ""]);
             html += '<p class="m">Loads are what has to be taken from the air of each room. Rooms peak at different hours, so all together is less than their sum. The margin of '+Math.round(sys.margin*100)+"% is added to "+(sys.basis==="ten" ? "the load passed for 10 hours of the year" : "the highest hour")+". A room is over when its air is more than half a degree above its setting.</p>";
             html += "<p>Water at "+sys.flow+" °C out and "+sys.back+" °C back. Heat pump: "+(sys.pump>0 ? "gives at most "+(sys.pump/1000).toFixed(1)+" kW" : "no limit entered")+(sys.hot_water ? ", and stops for hot water from "+clock(sys.hot_water[0])+" to "+clock(sys.hot_water[1]) : "")+". One fifth of the cooling is taken to go into drying the air.</p>";
