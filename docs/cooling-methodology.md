@@ -222,6 +222,8 @@ So **temperatures and the ranking of rooms and measures are firmer than yearly e
 
 ## What every result should show
 
+The report made by the Cooling tab has all of these.
+
 1. Weather used, and whether it is a real or a design year.
 2. Gains used: expected use or TM59.
 3. Passive measures, window by window, and the result with no active cooling.

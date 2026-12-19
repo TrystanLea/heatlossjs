@@ -2,7 +2,7 @@
 
 For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
 
-**Status, 19 December 2026:** stages 1 to 5 are done: the model, reading it from a floor plan with real weather, a Cooling tab in the floor plan builder, sizing of fan coils and heat pump, and TM59 and Document O checks. Next: stage 6.
+**Status, 19 December 2026:** all six stages are done: the model, reading it from a floor plan with real weather, a Cooling tab in the floor plan builder, sizing of fan coils and heat pump, TM59 and Document O checks, and a report to print. What is left is under "Not there yet" in each stage, and "To confirm before release" in the methodology.
 
 To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_report.js house.json --at 52.45,-1.74 --year 2022 --cool 25 --checks wales`
 
@@ -23,6 +23,7 @@ To try it: open `floorplan.html` and its Cooling tab, or `node tools/cooling_rep
 | `www/cooling/cooling_weather.js` | Fetches, reads and checks weather | Nothing |
 | `www/cooling/cooling_checks.js` | TM59 scenarios and tests, Document O areas | `cooling_plan`, and the model's output |
 | `www/cooling/cooling_worker.js` | Runs the model away from the page | `cooling_model` |
+| `www/cooling/cooling_report.js` | The report, as one page of HTML | `cooling_plan`, `floorplan_model` |
 | `www/cooling/cooling_panel.js`, `.css` | The Cooling tab | All of the above |
 | `tools/ashrae140/` | Standard test cases. Downloads its weather and reference figures, which have their own licence and are not committed | `cooling_model` |
 
@@ -243,6 +244,16 @@ Not there yet: ceiling fans, corridors and shared areas, studio flats, the 2026 
 ### 6. Report
 
 A printable summary with the seven items listed in the methodology under "What every result should show".
+
+**Done, 19 December 2026.** "Report to print" in the tab opens the report in a browser tab of its own, with a button to print it or save it as a PDF. Where the browser does not allow that, it is downloaded as a page. The example house takes seven A4 pages.
+
+Checked in Chrome: the report opens, prints on A4 and fits a phone; text from a plan that holds HTML is shown as text; and it can be made with build-up and surroundings not set.
+
+- **It works nothing out.** The tab hands it what it shows.
+- **What the tab holds back, the report does too:** no loads until build-up and surroundings are set, and no TM59 results that are older than the design.
+- **It contains the latitude and longitude as entered.** It is made on the page and sent nowhere.
+
+Not there yet: the report from the command line, and a choice of sections.
 
 ## To decide
 

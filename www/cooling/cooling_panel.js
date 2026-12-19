@@ -82,7 +82,7 @@ var cooling_panel = (function() {
         var css = document.createElement("link");
         css.rel = "stylesheet"; css.href = FOLDER+"cooling_panel.css"+VERSION;
         document.head.appendChild(css);
-        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js", "cooling_checks.js"].map(script)).then(function() { store.loaded = true; })
+        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js", "cooling_checks.js", "cooling_report.js"].map(script)).then(function() { store.loaded = true; })
             .catch(function(e) { store.problem = e.message; loading = null; });
         return loading;
     }
@@ -364,7 +364,7 @@ var cooling_panel = (function() {
         components: { "cooling-window": window_card, "cooling-shades": shades, "cooling-chart": chart },
         props: { plan: Object, selected: Object },      // selected: { kind: "room" or "opening", id } or null
         emits: ["change", "pick", "paint", "coil"],
-        data: function() { return { store: store, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, HOT_WATER: HOT_WATER, place_text: null }; },
+        data: function() { return { store: store, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, HOT_WATER: HOT_WATER, place_text: null, report_blocked: false }; },
         computed: {
             cooling: function() { return this.plan.cooling || {}; },
             site: function() { return this.cooling.site || {}; },
@@ -686,6 +686,10 @@ var cooling_panel = (function() {
             <ul class="cp-assumed"><li v-for="x in assumed" :key="x.what+x.value">{{ x.what }}: <b>{{ x.value }}</b><small class="fp-muted" v-if="x.where.length"> {{ x.where.length>3 ? x.where.length+' places' : x.where.join('; ') }}</small></li></ul>
             <template v-if="notes.length"><div class="cp-sub">Notes</div><ul class="cp-assumed"><li v-for="n in notes" :key="n">{{ n }}</li></ul></template>
           </details>
+          <div class="cp-report" v-if="q && rows.length">
+            <button class="primary" :disabled="!settled" @click="report">Report to print</button>
+            <small class="fp-muted">{{ !settled ? 'Once the calculation is done.' : report_blocked ? 'The page was not allowed to open, so the report was downloaded instead.' : checks_current ? 'With the overheating checks above.' : 'Run the overheating checks first to have them in it.' }}</small>
+          </div>
           <p class="fp-muted">An indication, not a compliance certificate. Humidity is not modelled, and results have not been compared with measurements in a real house. <a href="https://github.com/TrystanLea/heatlossjs/blob/master/docs/cooling-methodology.md" target="_blank" rel="noopener">Method and tests</a></p>
           </template>
         </div>`,
@@ -773,6 +777,28 @@ var cooling_panel = (function() {
                 store.checks.wanted = list.length;
                 store.checks.ran = Vue.markRaw({ cases: list, q: this.q });
                 checks.run(list.map(function(c) { return { name: c.id, input: c.input }; }));
+            },
+
+            // ---- report
+            report: function() {
+                var self = this, s = this.shown, bare = store.results.bare, set = this.set, tab;
+                var html = cooling_report.page({
+                    name: this.plan.project_name, date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), plan: this.plan, q: this.q, weather: this.weather,
+                    rows: this.rows.map(function(r) {
+                        var b = bare && bare.rooms.filter(function(x) { return x.id===r.id; })[0];
+                        return Object.assign({}, r, { bare: b ? b.peak.temperature.value : null });
+                    }),
+                    sizing: this.show_loads ? this.sizing : null, active: this.show_loads ? this.active : null, warnings: this.show_loads ? this.unit_warnings : [], missing: this.units.length ? this.missing : [],
+                    series: this.series && this.series.filter(function(x) { return self.sized || x.name!=="Cooled"; }), at: s && (s.peak.time-this.passive.t0)/3600e3, t0: this.passive.t0, shown: s && s.name,
+                    document_o: this.document_o, tested: this.checks_current ? this.tested : [], remarks: set.nation ? this.check_remarks : [], reminders: cooling_checks.REMINDERS
+                });
+                tab = window.open("", "_blank");
+                this.report_blocked = !tab;
+                if (tab) { tab.document.write(html); tab.document.close(); return; }
+                var a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+                a.download = "cooling_report.html";
+                a.click();
             },
 
             // ---- units
@@ -877,6 +903,8 @@ var cooling_panel = (function() {
             return out;
         },
         set: function() { return this.cooling.checks || {}; },
+        settled: function() { return !store.running && !store.checks.running && store.key===this.key && !store.error; },
+        checks_current: function() { return this.tested.length>0 && !store.checks.running && store.checks.key===this.checks_key; },
         bedrooms: function() { var q = this.q; return this.rooms.filter(function(r) { return q.uses[r.id]==="bedroom"; }); },
         document_o: function() { return this.set.nation ? cooling_checks.areas(this.q, this.set)[this.set.nation] || null : null; },
         check_made: function() {
