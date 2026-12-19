@@ -1,0 +1,164 @@
+# Cooling mode: implementation plan
+
+For whoever builds it, including Claude sessions starting fresh. Read [cooling-methodology.md](cooling-methodology.md) first: it has the method, evidence and limits. Update both as decisions change.
+
+**Status, 19 December 2026:** stage 1 is done: `www/cooling/cooling_model.js` and `tools/ashrae140/`. No page uses the model yet. Next: stage 2.
+
+## Rules
+
+1. **The cooling calculation lives in one file of its own**, `www/cooling/cooling_model.js`. It has no DOM, Vue, network or knowledge of floor plans. It takes plain data and returns plain data.
+2. **The mode is a module.** Everything is in `www/cooling/`. Take the folder and its script tag away, and HeatLossJS works as it does now.
+3. **Do not change heating results.** `calc.js` is not touched, and the cooling model does not call it.
+4. **Do not tune the physics to match a test.** If ASHRAE 140 gets worse, find out why.
+5. **No private house data in this repository.** Test houses go in `projects/`, which git ignores. Do not commit CIBSE documents or weather files.
+
+## Files
+
+| File | Job | May use |
+|---|---|---|
+| `www/cooling/cooling_model.js` | Sun, storage, airflow, heat balance, loads | Nothing |
+| `www/cooling/cooling_plan.js` | Turns a floor plan into the model's input | `floorplan_model` |
+| `www/cooling/cooling_weather.js` | Fetches, reads and checks weather | Nothing |
+| `www/cooling/cooling_checks.js` | TM59 scenarios and tests, Document O areas | The model's output |
+| `www/cooling/cooling_worker.js` | Runs the model away from the page | `cooling_model` |
+| `www/cooling/cooling_panel.js`, `.css` | The interface | All of the above |
+| `tools/ashrae140/` | Standard test cases. Downloads its weather and reference figures, which have their own licence and are not committed | `cooling_model` |
+
+**Style:** plain scripts with one global each and `module.exports` at the end, as in `floorplan_model.js`. The desktop version runs the shared files in goja, so check that any newer syntax works there.
+
+**One hook.** `floorplan.html` loads `cooling_panel.js`, which registers itself. `floorplan.js` offers the mode only if it is there. The panel loads the other files when first opened.
+
+**Desktop:** add `www/cooling/*` to `embed.go`. A command such as `heatlossjs cooling house.json` can come later. goja takes about 2 minutes for a year of 9 rooms, against 1.2 s in Node, so it would need to run one summer or a faster engine.
+
+## The model's interface
+
+`cooling_model.run(input)` takes and returns plain data. **The input is described at the top of `cooling_model.js`**, and every default is in `DEFAULTS` there and returned with the results as `settings`.
+
+- **Measures belong to the window.** A `shade` lets a share of the sun's heat through. A `canopy` brings its own shading. Each can have months, an outdoor temperature to reach, a number of hot days running, and hours.
+- **Window opening is a list of rules** for each window. The first that fits the hour and weather is used.
+- **Rules are data, not functions**, so that they can be saved in a plan and sent to a worker.
+- **Shading** is either a shape (reveal, overhang, canopy, fins, horizon) or figures from a 3D model. Left and right are as seen looking out.
+- **Wrong input stops the run** with a message. Doubtful input, such as ventilation that does not balance, comes back in `notes`.
+- **Set by the caller, with no default:** ground temperature (`site.ground`) if a floor is on the ground, and the flows of air from room to room (`ventilation.transfers`).
+
+Not there yet: rooflights (windows are taken as vertical), windows that open in step with the room's temperature (for TM59, stage 5), and a neighbour's side of a party wall.
+
+## What to port
+
+The prototype is in `/var/www/parametric` on the author's machine, and is not a git repository. Copy from it, do not import.
+
+| Prototype | Goes to | What is tied to the one house |
+|---|---|---|
+| `src/rooms/simulate.js` | `cooling_model.js` | `FLOWS`, `gains`, `MEASURES`, `mix`; wall names starting `main` or `wing` in the wind pressures; a storey height of 2.6 m; summer days fixed for a 365-day year; a ground temperature fitted to its PHPP slab loss |
+| `src/rooms/tm59.js` | `cooling_checks.js` | `OCCUPIED`, `BEDS` and gains, keyed by room name |
+| `docO` in `tools/compare-data.mjs` | `cooling_checks.js` | Room list, sides |
+| `tools/bestest.mjs`, `bestest-reference.json` | `tools/ashrae140/` | Uses the 3D tracer for overhangs; replace with the new shading sums |
+| `src/phpp/shading.js` | Reference only | Needs three.js, the 3D house and a height map |
+| `src/rooms/building.js` | Reference only | Shows the form of input the model needs |
+
+`phpp/compliance-notes.md` there has the full history of checks.
+
+## Getting the model's input from a plan
+
+HeatLossJS already has room shapes and heights, window places and sizes, wall directions, floors over and under each other, ventilation flows and fan coils. What is missing:
+
+| Needed | Where it goes | Default |
+|---|---|---|
+| Latitude, longitude, height | `plan.cooling.site` | Asked for |
+| Room use (bedroom, living, kitchen, study, bathroom, circulation) | By room | Guessed from the name, as `guess_temperature` does |
+| Number of people | By room | By use |
+| Heat storage | By element type | Light, medium or heavy build-up, scaled to keep the entered U-value; layers optional |
+| g-value, share of frame | By window type | By U-value: single, double or triple |
+| Opening: kind, size, limit, sill height | By window | Openable, limited to 100 mm; flagged as assumed |
+| Overhang, fins, reveal | By window | Reveal from wall thickness |
+| Horizon | House, or by side | 10° all round; flagged as assumed |
+| Passive measures | By window, with a house default | None |
+| Set temperature, cooled or not | By room | 25 °C, not cooled |
+
+**Traps**
+
+- **Keep exact angles.** `orientation_name` rounds to eight directions. The model needs the bearing from the wall's normal and `plan.north`.
+- **Some "elements" are not walls.** Plans may give open-plan openings and inside doors a high U-value (15 or 35 W/m²K) to stand in for air movement. These must become `links`, or the air is counted twice.
+- **`extra` items** have an area and a boundary but no direction, and are also used for thermal bridges, where the area is really W/K. Treat them as having no storage or sun, and list them to the user.
+- **Unheated rooms** have no elements in the generated calculation. Take them from the plan, as rooms that float.
+- **Party walls:** take the neighbour as the same temperature as the room.
+- **Roofs** are drawn flat. Ask for pitch and direction, or treat as flat and say so.
+- **Room temperatures in the plan are for heating.** Do not reuse them as cooling settings.
+
+Everything is saved under `plan.cooling`, keyed by room, opening and element type. Plans that have never used the mode do not get the key.
+
+## Weather
+
+- **Open-Meteo's archive can be read from a browser** (checked December 2026). It has every variable needed, including direct-normal sun. Check its terms of use and whether its hourly sun is for the hour before or after.
+- **PVGIS cannot be read from a browser**, as it does not send the header that allows it. The desktop version could fetch it.
+- A request sends the house's location to an outside service. Say so first, round it to about 1 km, and send nothing else.
+- Read EPW files too, for design years that the user supplies.
+- The prototype's evidence used PVGIS sun. Compare the two sources for one place before relying on Open-Meteo.
+
+## Stages
+
+Each ends with something that works and has been checked.
+
+### 1. The model on its own
+
+Port the calculation to `cooling_model.js`, with nothing about one house left in it. Move the ASHRAE 140 cases.
+
+- **Done, 19 December 2026.**
+
+- **Done when:** `node tools/ashrae140/run.js` gives the results in the methodology, or differences that are explained.
+- **And:** with the test house's own input, saved once from the prototype to `projects/`, hourly temperatures match the prototype within 0.01 °C. Port first and improve later, so that any difference is a mistake.
+- **And:** heat unaccounted for is under 1 kWh in every run.
+
+| Result | |
+|---|---|
+| ASHRAE 140 | The same number of results inside the range as the prototype, for every kind of result |
+| Test house, 19 runs over five years | Within 0.00001 °C of the prototype at every hour, in every room |
+| Heat unaccounted for | Under 0.00001 kWh |
+| Time for one year, 9 rooms | 1.2 s in Node. 2 minutes in goja, with the same answer |
+| June to August alone | Within 0.05 °C of the full year after the first 30 days, but up to 2.5 °C off before that |
+
+- The prototype's wind bearings were 0.33° off those of its sun. They were made the same before comparing.
+- For summer alone, start the weather a month early and leave that month out of the results.
+- `run.js` compares with `expected.json`, the last results accepted, and fails if any has moved. Do not use `--accept` without knowing why.
+
+### 2. From a plan to the model
+
+`cooling_plan.js` and `cooling_weather.js`, with the simple shading and the defaults above.
+
+- **Done when:** the near-Passivhaus example runs from its plan, areas and volumes match `floorplan_model`, and every assumed input is listed.
+- **And:** results are set beside the prototype's for the test house, with the differences put down to shading, storage or areas. Agree what is close enough before running it.
+- **And:** overhang sums match ASHRAE cases 610, 630, 910 and 930. *Done in stage 1, as the test cases needed them.*
+
+### 3. Interface and passive measures
+
+A cooling mode in the floor plan: choose a window to set its glass, opening, shade and measures, with "apply to all" and house defaults. Show room temperatures and the case with no active cooling.
+
+- **Done when:** measures can differ between two windows of one room, and compare side by side.
+- **And:** with `www/cooling/` removed, the page loads without errors and heating results are unchanged.
+
+### 4. Active cooling design
+
+Loads for each room, then units: fan coils from their W/K, water temperature, heat pump limit and hot water breaks. Show peak hour, highest total, rooms not met, and warnings on humidity.
+
+- **Done when:** room loads add up to the total at each hour, and a unit of just the peak load holds its room.
+
+### 5. TM59 and Document O
+
+TM59 2017 and 2026, and the Document O sums for England and Wales, each labelled with its edition and as an indication.
+
+- **Done when:** results for the test house match the prototype's, using the same input.
+- **And:** each rule in the code names the clause it comes from, checked against the document.
+
+### 6. Report
+
+A printable summary with the seven items listed in the methodology under "What every result should show".
+
+## To decide
+
+| Question | Suggestion |
+|---|---|
+| Which years to design on? | The hottest recent summers for the place, plus a warmer-climate option |
+| Which peak to size on? | Show the highest hour and the load exceeded for 10 hours a year. No evidence yet for choosing one |
+| Safety margin? | Set by the user and always shown. ASHRAE differences reached 9%, before the uncertainty in use and shading |
+| Floor cooling? | Not until humidity is modelled |
+| How long to wait for results? | Run in a worker, show one summer first, then the rest |

@@ -1,0 +1,172 @@
+{
+ "600": {
+  "heating": 4.1515,
+  "cooling": 5.6826,
+  "peak_heating": 3.126,
+  "peak_cooling": 5.727
+ },
+ "610": {
+  "heating": 4.2367,
+  "cooling": 4.2028,
+  "peak_heating": 3.1212,
+  "peak_cooling": 5.721
+ },
+ "620": {
+  "heating": 4.411,
+  "cooling": 4.0243,
+  "peak_heating": 3.17,
+  "peak_cooling": 4.3062
+ },
+ "630": {
+  "heating": 4.8177,
+  "cooling": 2.696,
+  "peak_heating": 3.1637,
+  "peak_cooling": 3.7163
+ },
+ "640": {
+  "heating": 2.5125,
+  "cooling": 5.4307,
+  "peak_heating": 4.0588,
+  "peak_cooling": 5.622
+ },
+ "650": {
+  "heating": 0,
+  "cooling": 4.4625,
+  "peak_heating": 0,
+  "peak_cooling": 5.2909
+ },
+ "680": {
+  "heating": 1.8879,
+  "cooling": 6.4778,
+  "peak_heating": 1.9167,
+  "peak_cooling": 6.257
+ },
+ "685": {
+  "heating": 4.714,
+  "cooling": 8.6887,
+  "peak_heating": 3.1471,
+  "peak_cooling": 6.4545
+ },
+ "695": {
+  "heating": 2.5093,
+  "cooling": 9.0946,
+  "peak_heating": 1.966,
+  "peak_cooling": 6.8083
+ },
+ "900": {
+  "heating": 1.5908,
+  "cooling": 2.4745,
+  "peak_heating": 2.552,
+  "peak_cooling": 2.7616
+ },
+ "910": {
+  "heating": 1.8805,
+  "cooling": 1.4416,
+  "peak_heating": 2.5708,
+  "peak_cooling": 2.1325
+ },
+ "920": {
+  "heating": 3.3635,
+  "cooling": 2.847,
+  "peak_heating": 2.646,
+  "peak_cooling": 2.9918
+ },
+ "930": {
+  "heating": 4.1322,
+  "cooling": 1.9006,
+  "peak_heating": 2.6801,
+  "peak_cooling": 2.5135
+ },
+ "940": {
+  "heating": 1.0335,
+  "cooling": 2.4049,
+  "peak_heating": 2.9573,
+  "peak_cooling": 2.7616
+ },
+ "950": {
+  "heating": 0,
+  "cooling": 0.7221,
+  "peak_heating": 0,
+  "peak_cooling": 2.1774
+ },
+ "960": {
+  "heating": 2.8231,
+  "cooling": 0.8281,
+  "peak_heating": 2.1711,
+  "peak_cooling": 1.3209,
+  "max": 49.2116,
+  "min": 6.5267,
+  "mean": 28.4654
+ },
+ "980": {
+  "heating": 0.2992,
+  "cooling": 4.0917,
+  "peak_heating": 1.4455,
+  "peak_cooling": 3.1098
+ },
+ "985": {
+  "heating": 2.3134,
+  "cooling": 6.299,
+  "peak_heating": 2.56,
+  "peak_cooling": 3.4615
+ },
+ "995": {
+  "heating": 0.7851,
+  "cooling": 7.3704,
+  "peak_heating": 1.5336,
+  "peak_cooling": 3.6095
+ },
+ "sun H": {
+  "on": 1665.5159
+ },
+ "sun N": {
+  "on": 432.9063
+ },
+ "sun E": {
+  "on": 1053.6709
+ },
+ "sun S": {
+  "on": 1363.0734,
+  "through": 796.1898
+ },
+ "sun W": {
+  "on": 960.8061,
+  "through": 580.3294
+ },
+ "sun S shaded": {
+  "through": 647.6765
+ },
+ "sun W shaded": {
+  "through": 400.1275
+ },
+ "600FF": {
+  "max": 64.1465,
+  "min": -12.0924,
+  "mean": 25.3077
+ },
+ "650FF": {
+  "max": 62.232,
+  "min": -17.1443,
+  "mean": 18.5269
+ },
+ "680FF": {
+  "max": 76.061,
+  "min": -6.3956,
+  "mean": 33.205
+ },
+ "900FF": {
+  "max": 44.3465,
+  "min": 1.8497,
+  "mean": 25.3294
+ },
+ "950FF": {
+  "max": 37.0262,
+  "min": -12.9924,
+  "mean": 15.0105
+ },
+ "980FF": {
+  "max": 52.8406,
+  "min": 12.0069,
+  "mean": 33.2053
+ }
+}
