@@ -17,6 +17,8 @@ var cooling_panel = (function() {
 
     var SRC = document.currentScript.getAttribute("src"), FOLDER = SRC.replace(/[^\/]*$/, ""), VERSION = (SRC.match(/\?.*$/) || [""])[0];
     var WEATHER_KEY = "heatlossjs_cooling_weather";
+    // Years kept with the app, as Open-Meteo gives them, so the example opens without asking for them. By place_key, from the page
+    var KEPT = { "53.12,-4.13,2022": "examples/weather_llanberis_2022.json" };
     var COLD = 22, HOT = 34;            // ends of the colours on the plan, C
     var COLOURS = { outdoors: "#8a8a8a", passive: "#f47230", active: "#257de0" };
     var HORIZON = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -842,21 +844,25 @@ var cooling_panel = (function() {
                 this.put(["site", "lon"], 1*m[2]);
                 this.restore_weather();
             },
-            // Weather fetched before is kept in the browser, so it need not be asked for again
+            // Weather fetched before is kept in the browser, so it need not be asked for again, and some years come with the app
             restore_weather: function() {
                 if (!store.loaded || this.weather || !this.placed) return;
+                var key = place_key(this.site);
                 try {
                     var s = JSON.parse(localStorage.getItem(WEATHER_KEY));
-                    if (s && s.key===place_key(this.site)) set_weather(s.data, s.key, s.label);
+                    if (s && s.key===key) return set_weather(s.data, s.key, s.label);
                 } catch (e) {}
+                if (KEPT[key]) this.fetch_weather();
             },
             fetch_weather: function() {
-                var site = this.site, key = place_key(site), year = this.year;
+                var self = this, site = this.site, key = place_key(site), year = this.year;
                 store.fetching = true;
                 store.weather_error = null;
-                cooling_weather.fetch_year(site.lat, site.lon, year).then(function(data) {
+                var kept = KEPT[key] && fetch(KEPT[key]).then(function(r) { if (!r.ok) throw new Error("status "+r.status); return r.json(); }).then(cooling_weather.read_open_meteo);
+                (kept || cooling_weather.fetch_year(site.lat, site.lon, year)).then(function(data) {
+                    if (place_key(self.site)!==key) return;         // moved while it came
                     set_weather(data, key, String(year));
-                    try { localStorage.setItem(WEATHER_KEY, JSON.stringify({ key: key, label: String(year), data: data })); } catch (e) {}
+                    if (!kept) try { localStorage.setItem(WEATHER_KEY, JSON.stringify({ key: key, label: String(year), data: data })); } catch (e) {}
                 }).catch(function(e) { store.weather_error = "The weather could not be fetched: "+e.message; }).then(function() { store.fetching = false; });
             },
             open_epw: function(e) {
