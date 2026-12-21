@@ -35,7 +35,7 @@ Saved files are standard heatlossjs json with the plan stored under a `floorplan
 
 The *Cooling* tab works out how warm each room gets in summer, and how much cooling it needs, from the same floor plan. It runs a heat balance of every room and surface every ten minutes through a year of weather: the sun through each window, heat stored in floors and walls, and air through open windows.
 
-- Enter where the house is and get the weather for a year from [Open-Meteo](https://open-meteo.com/), or open an EPW weather file.
+- Enter where the house is and get the weather for a year from [Open-Meteo](https://open-meteo.com/), or open an EPW weather file. The example comes with the weather of 2022 in Llanberis, North Wales, so it opens without fetching any.
 - Set how the house is built, what surrounds it, the people, lights and appliances in each room, and the shades and opening of each window.
 - The plan shows each room's hottest hour with no cooling and with the fan coils on the plan. The table gives the cooling each room needs, and a chart shows the warmest days.
 - Overheating checks to TM59 and Approved Document O, and a report to print. These are indications, not compliance certificates.
