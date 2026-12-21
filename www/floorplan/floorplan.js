@@ -104,7 +104,11 @@ var app = Vue.createApp({
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
         similar: { loading: false, error: null, result: null, arotherm: false, key: "", spf: null, request: 0, sort: "spf", desc: true },
-        show_intro: !!example_plan,
+        // Welcome on a first visit, see the intro in floorplan.html. Also opened from About.
+        show_intro: !saved_plan && !live_id,
+        intro_example: !!example_plan,
+        // In the desktop version already, no need to suggest it, see mounted
+        intro_local: !!live_id,
         dim_edit: null,
         history: [],
         history_index: -1,
@@ -509,6 +513,11 @@ var app = Vue.createApp({
     },
 
     mounted: function() {
+        // The desktop version answers this, a web server does not
+        if (!live_id && window.fetch) fetch("desktop-version", { cache: "no-store" })
+            .then(function(r) { return r.ok ? r.text() : ""; })
+            .then(function(text) { if (text.indexOf("heatlossjs desktop ")==0) self.intro_local = true; })
+            .catch(function() {});
         var self = this;
         this.level_id = this.plan.levels[0].id;
         this.resize();
@@ -1710,6 +1719,10 @@ var app = Vue.createApp({
             var tag = (e.target.tagName||"").toLowerCase();
             if (tag=='input' || tag=='select' || tag=='textarea') {
                 if (e.key=='Escape' || (e.key=='Enter' && tag=='input' && e.target.type!='file')) e.target.blur();
+                return;
+            }
+            if (this.show_intro) {
+                if (e.key=='Escape') this.show_intro = false;
                 return;
             }
             var ctrl = e.ctrlKey || e.metaKey;

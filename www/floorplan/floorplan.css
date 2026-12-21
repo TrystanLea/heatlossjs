@@ -155,13 +155,28 @@ kbd {
   box-shadow: 0 4px 16px rgba(0,0,0,0.06); line-height: 1.6;
 }
 
-.fp-intro {
-  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-  width: min(460px, calc(100% - 32px));
-  background: var(--panel); border: 1px solid var(--accent); border-radius: 10px;
-  padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.1); line-height: 1.5; z-index: 3;
+.fp-intro-back {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: rgba(31,41,51,0.35); padding: 16px;
 }
-.fp-intro-buttons { display: flex; gap: 8px; margin-top: 10px; }
+.fp-intro {
+  width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto;
+  background: var(--panel); border-radius: 12px; padding: 20px 24px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.2); line-height: 1.5;
+}
+.fp-intro h2 { margin: 0 0 6px; font-size: 1.3em; }
+.fp-intro p { margin: 0 0 8px; }
+.fp-intro ul { margin: 8px 0 12px; padding-left: 20px; }
+.fp-intro li { margin-bottom: 6px; }
+.fp-intro a { color: var(--accent); }
+.fp-intro-local {
+  background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px;
+  padding: 10px 14px; margin-bottom: 12px;
+}
+.fp-intro-local p { margin: 6px 0 0; }
+.fp-intro-prompt { font-style: italic; }
+.fp-intro-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fp-intro-buttons a { margin-left: auto; font-size: 0.9em; }
 
 .fp-dim-input {
   position: absolute; width: 76px; height: 28px; text-align: center;

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=62" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=63" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -60,6 +60,7 @@
       <input type="file" ref="open" style="display:none" accept=".json,application/json" @change="file_open">
       <button @click="file_save">{{ file ? 'Save a copy' : 'Save' }}</button>
       <button @click="open_table" title="Open the generated calculation in the original table view">Table view</button>
+      <button @click="intro_example=false; show_intro=true" title="What this tool does, and running it on your own computer">About</button>
     </div>
   </header>
 
@@ -192,15 +193,6 @@
         <template v-if="level_index>0 && ghost_rooms.length">The floor below is shown faintly so you can trace over it.<br></template>
         <template v-if="tool=='room'">Drag on the grid to draw a room</template>
         <template v-else>Press <kbd>R</kbd> or choose <b>Room</b>, then drag to draw a room</template>
-      </div>
-
-      <div class="fp-intro" v-if="show_intro">
-        <b>Welcome!</b> This is an example of a house built to near Passivhaus standard, to show how it works. Draw rooms, add windows and doors, and the
-        heat loss is calculated as you go.
-        <div class="fp-intro-buttons">
-          <button class="primary" @click="file_new">Start my own plan</button>
-          <button @click="show_intro=false">Explore the example</button>
-        </div>
       </div>
 
       <div class="fp-solve">
@@ -1098,6 +1090,37 @@
     </aside>
   </div>
 
+  <!-- ============================== Welcome ============================== -->
+  <div class="fp-intro-back" v-if="show_intro" @click.self="show_intro=false">
+    <div class="fp-intro" role="dialog" aria-modal="true" aria-labelledby="fp-intro-title">
+      <h2 id="fp-intro-title">Welcome to HeatLoss.js</h2>
+      <p v-if="intro_example">An open source, room by room heat loss calculator. This is an example of a house built to near Passivhaus standard, to show how it works.</p>
+      <p v-else>An open source, room by room heat loss calculator.</p>
+      <ul>
+        <li><b>Draw rooms</b> on the grid, rooms that touch share a wall. Click walls to add windows and doors, and add floors above to trace over the one below.</li>
+        <li><b>Heat loss is worked out as you go</b>, for each room and the whole house, and shown as a heat map on the plan.</li>
+        <li><b>Size the emitters</b> for a heat pump: radiators, fan coils and underfloor heating at your design flow temperature, and compare with similar monitored systems on heatpumpmonitor.org.</li>
+        <li><b>Cooling</b> shows summer room temperatures, hour by hour through a year of weather.</li>
+        <li><b>Your plan stays in this browser</b>, it is saved here as you go and not sent anywhere. Use <i>Save</i> to keep a copy as a file.</li>
+      </ul>
+      <div class="fp-intro-local" v-if="!intro_local">
+        <b>Works best on your own computer, with an AI agent</b>
+        <p>The <a href="https://github.com/TrystanLea/heatlossjs#desktop-version" target="_blank" rel="noopener">desktop version</a> for Linux, macOS and Windows
+          keeps the plan in a file. An AI agent such as Claude Code can then work on it with you: give it your drawings and it draws the plan,
+          while you watch it appear in the window and adjust it as it goes. Start the agent in a folder with your drawings and ask, for example:</p>
+        <p class="fp-intro-prompt">Run <code>heatlossjs guide</code>, then work out the heat loss of this house from the drawings.</p>
+      </div>
+      <div class="fp-intro-buttons">
+        <template v-if="intro_example">
+          <button class="primary" @click="file_new">Start my own plan</button>
+          <button @click="show_intro=false">Explore the example</button>
+        </template>
+        <button v-else class="primary" @click="show_intro=false">Close</button>
+        <a href="https://github.com/TrystanLea/heatlossjs" target="_blank" rel="noopener">Source code and documentation</a>
+      </div>
+    </div>
+  </div>
+
   <datalist id="fp-room-names">
     <option>Living room</option><option>Kitchen</option><option>Dining room</option><option>Hall</option>
     <option>Landing</option><option>Bedroom 1</option><option>Bedroom 2</option><option>Bedroom 3</option>
@@ -1167,17 +1190,17 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/ufh.js?v=62"></script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=62"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=62"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=62"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=62"></script>
-<script type="text/javascript" src="floorplan/ufh_designer.js?v=62"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=62"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=62"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=62"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=62"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=63"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=63"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=63"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=63"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=63"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=63"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=63"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=63"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=63"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=63"></script>
 <script type="text/javascript" src="cooling/cooling_panel.js?v=63"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=62"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=63"></script>
 </body>
 </html>
