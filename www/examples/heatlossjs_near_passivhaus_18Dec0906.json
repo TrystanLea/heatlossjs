@@ -1,1908 +1,11 @@
 {
   "heatlossjs_version": 3,
-  "project_name": "near_passivhaus",
-  "degreedays": 1243,
-  "heating_MWT": 34.8,
-  "heatpump_flow_rate": 6.1,
-  "heatpump_size": 3.5,
-  "hot_water_kwh": 2680,
-  "hot_water_temperature": 48,
-  "ventilation_method": "en12831",
-  "ventilation": {
-    "q50": 0.307,
-    "test_envelope_area": 0,
-    "fqv": 0.05,
-    "ffac": 8,
-    "fdir": 2,
-    "room_heat_basis": "room",
-    "heat_recovery": 88.3,
-    "envelope": {
-      "external": true,
-      "ground": true
-    }
-  },
-  "T": {
-    "external": -3,
-    "ground": 11.1,
-    "unheated": 10,
-    "neighbour": 20
-  },
-  "element_type": {
-    "Wall: external": {
-      "uvalue": 0.128
-    },
-    "Roof": {
-      "uvalue": 0.095
-    },
-    "Floor: ground slab": {
-      "uvalue": 0.132
-    },
-    "Wall: internal": {
-      "uvalue": 1.7
-    },
-    "Floor: intermediate": {
-      "uvalue": 0.33
-    },
-    "Door: internal": {
-      "uvalue": 15
-    },
-    "Opening: open plan": {
-      "uvalue": 35
-    },
-    "Thermal bridges (area = W/K)": {
-      "uvalue": 1
-    },
-    "Window: Kitchen south window": {
-      "uvalue": 0.9
-    },
-    "Window: Dining south window": {
-      "uvalue": 0.965
-    },
-    "Window: First floor windows": {
-      "uvalue": 0.89
-    },
-    "Window: Living north window": {
-      "uvalue": 1.072
-    },
-    "Window: Dining east window": {
-      "uvalue": 0.775
-    },
-    "Door: Living room slider": {
-      "uvalue": 0.875
-    },
-    "Window: Living west window": {
-      "uvalue": 0.966
-    },
-    "Window: Kitchen west window": {
-      "uvalue": 1.054
-    },
-    "Door: Front door": {
-      "uvalue": 0.872
-    },
-    "Window: Hall window": {
-      "uvalue": 1.071
-    },
-    "Window: Shower room window": {
-      "uvalue": 1.118
-    },
-    "Door: Snug slider": {
-      "uvalue": 0.886
-    }
-  },
-  "rooms": {
-    "Kitchen / dining": {
-      "temperature": 19.97,
-      "area": 31.484,
-      "height": 2.414,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 50.4,
-      "qv_sup": 32.4,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 0,
-          "boundary": "Hall and stairs",
-          "link": 0
-        },
-        {
-          "id": 1,
-          "boundary": "Hall and stairs",
-          "link": 1
-        },
-        {
-          "id": 2,
-          "boundary": "Hall and stairs",
-          "link": 2
-        },
-        {
-          "id": 3,
-          "boundary": "Living room",
-          "link": 0
-        },
-        {
-          "id": 4,
-          "boundary": "Living room",
-          "link": 1
-        },
-        {
-          "id": 5,
-          "boundary": "external"
-        },
-        {
-          "id": 6,
-          "boundary": "external"
-        },
-        {
-          "id": 7,
-          "boundary": "external"
-        },
-        {
-          "id": 8,
-          "boundary": "external"
-        },
-        {
-          "id": 9,
-          "boundary": "external"
-        },
-        {
-          "id": 10,
-          "boundary": "external"
-        },
-        {
-          "id": 11,
-          "boundary": "external"
-        },
-        {
-          "id": 75,
-          "boundary": "ground"
-        },
-        {
-          "id": 76,
-          "boundary": "external"
-        },
-        {
-          "id": 77,
-          "boundary": "ground"
-        },
-        {
-          "id": 78,
-          "boundary": "ground"
-        },
-        {
-          "id": 79,
-          "boundary": "external"
-        },
-        {
-          "id": 100,
-          "boundary": "South bedroom",
-          "link": 10
-        },
-        {
-          "id": 105,
-          "boundary": "Middle bedroom",
-          "link": 8
-        },
-        {
-          "id": 123,
-          "boundary": "Landing and stairs",
-          "link": 15
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 1000x600",
-          "heat50k": 1709,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Living room": {
-      "temperature": 20.12,
-      "area": 26.242,
-      "height": 2.414,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 32.4,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 3,
-          "boundary": "Kitchen / dining",
-          "link": 3
-        },
-        {
-          "id": 4,
-          "boundary": "Kitchen / dining",
-          "link": 4
-        },
-        {
-          "id": 12,
-          "boundary": "Hall and stairs",
-          "link": 3
-        },
-        {
-          "id": 13,
-          "boundary": "Utility / plant",
-          "link": 0
-        },
-        {
-          "id": 14,
-          "boundary": "external"
-        },
-        {
-          "id": 15,
-          "boundary": "external"
-        },
-        {
-          "id": 16,
-          "boundary": "external"
-        },
-        {
-          "id": 17,
-          "boundary": "external"
-        },
-        {
-          "id": 18,
-          "boundary": "external"
-        },
-        {
-          "id": 19,
-          "boundary": "external"
-        },
-        {
-          "id": 20,
-          "boundary": "external"
-        },
-        {
-          "id": 21,
-          "boundary": "Hall and stairs",
-          "link": 4
-        },
-        {
-          "id": 80,
-          "boundary": "ground"
-        },
-        {
-          "id": 81,
-          "boundary": "external"
-        },
-        {
-          "id": 82,
-          "boundary": "ground"
-        },
-        {
-          "id": 83,
-          "boundary": "ground"
-        },
-        {
-          "id": 84,
-          "boundary": "external"
-        },
-        {
-          "id": 106,
-          "boundary": "Middle bedroom",
-          "link": 9
-        },
-        {
-          "id": 111,
-          "boundary": "North bedroom",
-          "link": 9
-        },
-        {
-          "id": 124,
-          "boundary": "Landing and stairs",
-          "link": 16
-        },
-        {
-          "id": 130,
-          "boundary": "Bathroom",
-          "link": 10
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 1100x600",
-          "heat50k": 1880,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Hall and stairs": {
-      "temperature": 20.32,
-      "area": 11.461,
-      "height": 2.414,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 0,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 0,
-          "boundary": "Kitchen / dining",
-          "link": 0
-        },
-        {
-          "id": 1,
-          "boundary": "Kitchen / dining",
-          "link": 1
-        },
-        {
-          "id": 2,
-          "boundary": "Kitchen / dining",
-          "link": 2
-        },
-        {
-          "id": 12,
-          "boundary": "Living room",
-          "link": 2
-        },
-        {
-          "id": 21,
-          "boundary": "Living room",
-          "link": 11
-        },
-        {
-          "id": 22,
-          "boundary": "Shower room",
-          "link": 0
-        },
-        {
-          "id": 23,
-          "boundary": "Utility / plant",
-          "link": 1
-        },
-        {
-          "id": 24,
-          "boundary": "Utility / plant",
-          "link": 2
-        },
-        {
-          "id": 25,
-          "boundary": "Utility / plant",
-          "link": 3
-        },
-        {
-          "id": 26,
-          "boundary": "external"
-        },
-        {
-          "id": 27,
-          "boundary": "external"
-        },
-        {
-          "id": 28,
-          "boundary": "external"
-        },
-        {
-          "id": 29,
-          "boundary": "external"
-        },
-        {
-          "id": 85,
-          "boundary": "ground"
-        },
-        {
-          "id": 86,
-          "boundary": "external"
-        },
-        {
-          "id": 87,
-          "boundary": "ground"
-        },
-        {
-          "id": 88,
-          "boundary": "ground"
-        },
-        {
-          "id": 89,
-          "boundary": "external"
-        },
-        {
-          "id": 116,
-          "boundary": "Snug",
-          "link": 7
-        },
-        {
-          "id": 125,
-          "boundary": "Landing and stairs",
-          "link": 17
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 400x600",
-          "heat50k": 684,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Shower room": {
-      "temperature": 21.7,
-      "area": 3.505,
-      "height": 2.414,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 32.4,
-      "qv_sup": 0,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 22,
-          "boundary": "Hall and stairs",
-          "link": 5
-        },
-        {
-          "id": 30,
-          "boundary": "external"
-        },
-        {
-          "id": 31,
-          "boundary": "external"
-        },
-        {
-          "id": 32,
-          "boundary": "Utility / plant",
-          "link": 4
-        },
-        {
-          "id": 33,
-          "boundary": "Utility / plant",
-          "link": 5
-        },
-        {
-          "id": 34,
-          "boundary": "external"
-        },
-        {
-          "id": 90,
-          "boundary": "ground"
-        },
-        {
-          "id": 91,
-          "boundary": "external"
-        },
-        {
-          "id": 92,
-          "boundary": "ground"
-        },
-        {
-          "id": 93,
-          "boundary": "ground"
-        },
-        {
-          "id": 94,
-          "boundary": "external"
-        },
-        {
-          "id": 117,
-          "boundary": "Snug",
-          "link": 8
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 400x600",
-          "heat50k": 684,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Utility / plant": {
-      "temperature": 20.57,
-      "area": 4.518,
-      "height": 2.414,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 43.2,
-      "qv_sup": 0,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 13,
-          "boundary": "Living room",
-          "link": 3
-        },
-        {
-          "id": 23,
-          "boundary": "Hall and stairs",
-          "link": 6
-        },
-        {
-          "id": 24,
-          "boundary": "Hall and stairs",
-          "link": 7
-        },
-        {
-          "id": 25,
-          "boundary": "Hall and stairs",
-          "link": 8
-        },
-        {
-          "id": 32,
-          "boundary": "Shower room",
-          "link": 3
-        },
-        {
-          "id": 33,
-          "boundary": "Shower room",
-          "link": 4
-        },
-        {
-          "id": 35,
-          "boundary": "external"
-        },
-        {
-          "id": 95,
-          "boundary": "ground"
-        },
-        {
-          "id": 96,
-          "boundary": "external"
-        },
-        {
-          "id": 97,
-          "boundary": "ground"
-        },
-        {
-          "id": 98,
-          "boundary": "ground"
-        },
-        {
-          "id": 99,
-          "boundary": "external"
-        },
-        {
-          "id": 118,
-          "boundary": "Snug",
-          "link": 9
-        }
-      ],
-      "radiators": [],
-      "ufh": []
-    },
-    "South bedroom": {
-      "temperature": 20.38,
-      "area": 18.701,
-      "height": 2.95,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 32.4,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 36,
-          "boundary": "Landing and stairs",
-          "link": 0
-        },
-        {
-          "id": 37,
-          "boundary": "Landing and stairs",
-          "link": 1
-        },
-        {
-          "id": 38,
-          "boundary": "Landing and stairs",
-          "link": 2
-        },
-        {
-          "id": 39,
-          "boundary": "Landing and stairs",
-          "link": 3
-        },
-        {
-          "id": 40,
-          "boundary": "Middle bedroom",
-          "link": 0
-        },
-        {
-          "id": 41,
-          "boundary": "external"
-        },
-        {
-          "id": 42,
-          "boundary": "external"
-        },
-        {
-          "id": 43,
-          "boundary": "external"
-        },
-        {
-          "id": 44,
-          "boundary": "external"
-        },
-        {
-          "id": 45,
-          "boundary": "external"
-        },
-        {
-          "id": 100,
-          "boundary": "Kitchen / dining",
-          "link": 17
-        },
-        {
-          "id": 101,
-          "boundary": "external"
-        },
-        {
-          "id": 102,
-          "boundary": "external"
-        },
-        {
-          "id": 103,
-          "boundary": "external"
-        },
-        {
-          "id": 104,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 1000x600",
-          "heat50k": 1709,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Middle bedroom": {
-      "temperature": 20.38,
-      "area": 10.871,
-      "height": 2.3615,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 21.6,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 40,
-          "boundary": "South bedroom",
-          "link": 4
-        },
-        {
-          "id": 46,
-          "boundary": "North bedroom",
-          "link": 0
-        },
-        {
-          "id": 47,
-          "boundary": "North bedroom",
-          "link": 1
-        },
-        {
-          "id": 48,
-          "boundary": "North bedroom",
-          "link": 2
-        },
-        {
-          "id": 49,
-          "boundary": "external"
-        },
-        {
-          "id": 50,
-          "boundary": "external"
-        },
-        {
-          "id": 51,
-          "boundary": "Landing and stairs",
-          "link": 4
-        },
-        {
-          "id": 52,
-          "boundary": "Landing and stairs",
-          "link": 5
-        },
-        {
-          "id": 105,
-          "boundary": "Kitchen / dining",
-          "link": 18
-        },
-        {
-          "id": 106,
-          "boundary": "Living room",
-          "link": 17
-        },
-        {
-          "id": 107,
-          "boundary": "external"
-        },
-        {
-          "id": 108,
-          "boundary": "external"
-        },
-        {
-          "id": 109,
-          "boundary": "external"
-        },
-        {
-          "id": 110,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 400x600",
-          "heat50k": 684,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "North bedroom": {
-      "temperature": 20.2,
-      "area": 12.054,
-      "height": 2.3615,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 21.6,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 46,
-          "boundary": "Middle bedroom",
-          "link": 1
-        },
-        {
-          "id": 47,
-          "boundary": "Middle bedroom",
-          "link": 2
-        },
-        {
-          "id": 48,
-          "boundary": "Middle bedroom",
-          "link": 3
-        },
-        {
-          "id": 53,
-          "boundary": "Bathroom",
-          "link": 0
-        },
-        {
-          "id": 54,
-          "boundary": "Landing and stairs",
-          "link": 6
-        },
-        {
-          "id": 55,
-          "boundary": "Landing and stairs",
-          "link": 7
-        },
-        {
-          "id": 56,
-          "boundary": "external"
-        },
-        {
-          "id": 57,
-          "boundary": "external"
-        },
-        {
-          "id": 58,
-          "boundary": "external"
-        },
-        {
-          "id": 111,
-          "boundary": "Living room",
-          "link": 18
-        },
-        {
-          "id": 112,
-          "boundary": "external"
-        },
-        {
-          "id": 113,
-          "boundary": "external"
-        },
-        {
-          "id": 114,
-          "boundary": "external"
-        },
-        {
-          "id": 115,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 500x600",
-          "heat50k": 855,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Snug": {
-      "temperature": 20.19,
-      "area": 13.512,
-      "height": 2.85,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 21.6,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 59,
-          "boundary": "external"
-        },
-        {
-          "id": 60,
-          "boundary": "Bathroom",
-          "link": 1
-        },
-        {
-          "id": 61,
-          "boundary": "Landing and stairs",
-          "link": 8
-        },
-        {
-          "id": 62,
-          "boundary": "Landing and stairs",
-          "link": 9
-        },
-        {
-          "id": 63,
-          "boundary": "external"
-        },
-        {
-          "id": 64,
-          "boundary": "external"
-        },
-        {
-          "id": 65,
-          "boundary": "external"
-        },
-        {
-          "id": 116,
-          "boundary": "Hall and stairs",
-          "link": 18
-        },
-        {
-          "id": 117,
-          "boundary": "Shower room",
-          "link": 11
-        },
-        {
-          "id": 118,
-          "boundary": "Utility / plant",
-          "link": 12
-        },
-        {
-          "id": 119,
-          "boundary": "external"
-        },
-        {
-          "id": 120,
-          "boundary": "external"
-        },
-        {
-          "id": 121,
-          "boundary": "external"
-        },
-        {
-          "id": 122,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 800x600",
-          "heat50k": 1367,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    },
-    "Landing and stairs": {
-      "temperature": 20.28,
-      "area": 12.561,
-      "height": 2.3615,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 0,
-      "qv_sup": 0,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 36,
-          "boundary": "South bedroom",
-          "link": 0
-        },
-        {
-          "id": 37,
-          "boundary": "South bedroom",
-          "link": 1
-        },
-        {
-          "id": 38,
-          "boundary": "South bedroom",
-          "link": 2
-        },
-        {
-          "id": 39,
-          "boundary": "South bedroom",
-          "link": 3
-        },
-        {
-          "id": 51,
-          "boundary": "Middle bedroom",
-          "link": 6
-        },
-        {
-          "id": 52,
-          "boundary": "Middle bedroom",
-          "link": 7
-        },
-        {
-          "id": 54,
-          "boundary": "North bedroom",
-          "link": 4
-        },
-        {
-          "id": 55,
-          "boundary": "North bedroom",
-          "link": 5
-        },
-        {
-          "id": 61,
-          "boundary": "Snug",
-          "link": 2
-        },
-        {
-          "id": 62,
-          "boundary": "Snug",
-          "link": 3
-        },
-        {
-          "id": 66,
-          "boundary": "Bathroom",
-          "link": 2
-        },
-        {
-          "id": 67,
-          "boundary": "Bathroom",
-          "link": 3
-        },
-        {
-          "id": 68,
-          "boundary": "Bathroom",
-          "link": 4
-        },
-        {
-          "id": 69,
-          "boundary": "Bathroom",
-          "link": 5
-        },
-        {
-          "id": 70,
-          "boundary": "external"
-        },
-        {
-          "id": 123,
-          "boundary": "Kitchen / dining",
-          "link": 19
-        },
-        {
-          "id": 124,
-          "boundary": "Living room",
-          "link": 19
-        },
-        {
-          "id": 125,
-          "boundary": "Hall and stairs",
-          "link": 19
-        },
-        {
-          "id": 126,
-          "boundary": "external"
-        },
-        {
-          "id": 127,
-          "boundary": "external"
-        },
-        {
-          "id": 128,
-          "boundary": "external"
-        },
-        {
-          "id": 129,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [],
-      "ufh": []
-    },
-    "Bathroom": {
-      "temperature": 21.78,
-      "area": 8.89,
-      "height": 2.3615,
-      "air_change_an_hour": 0,
-      "n_min": 0,
-      "qv_ATD": 0,
-      "qv_exh": 36,
-      "qv_sup": 0,
-      "qv_comb": 0,
-      "elements": [
-        {
-          "id": 53,
-          "boundary": "North bedroom",
-          "link": 3
-        },
-        {
-          "id": 60,
-          "boundary": "Snug",
-          "link": 1
-        },
-        {
-          "id": 66,
-          "boundary": "Landing and stairs",
-          "link": 10
-        },
-        {
-          "id": 67,
-          "boundary": "Landing and stairs",
-          "link": 11
-        },
-        {
-          "id": 68,
-          "boundary": "Landing and stairs",
-          "link": 12
-        },
-        {
-          "id": 69,
-          "boundary": "Landing and stairs",
-          "link": 13
-        },
-        {
-          "id": 71,
-          "boundary": "external"
-        },
-        {
-          "id": 72,
-          "boundary": "external"
-        },
-        {
-          "id": 73,
-          "boundary": "external"
-        },
-        {
-          "id": 74,
-          "boundary": "external"
-        },
-        {
-          "id": 130,
-          "boundary": "Living room",
-          "link": 20
-        },
-        {
-          "id": 131,
-          "boundary": "external"
-        },
-        {
-          "id": 132,
-          "boundary": "external"
-        },
-        {
-          "id": 133,
-          "boundary": "external"
-        },
-        {
-          "id": 134,
-          "boundary": "external"
-        }
-      ],
-      "radiators": [
-        {
-          "name": "Type 22 (K2) 800x600",
-          "heat50k": 1367,
-          "model": "pow"
-        }
-      ],
-      "ufh": []
-    }
-  },
-  "elements": [
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.623,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 2.309,
-      "height": 2.414
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 1,
-      "height": 2.08,
-      "subtractfrom": 1
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 4.29,
-      "height": 2.414
-    },
-    {
-      "type": "Opening: open plan",
-      "orientation": "",
-      "width": 1.5,
-      "height": 2.175,
-      "subtractfrom": 3
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "East",
-      "width": 5.907,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Dining east window",
-      "orientation": "East",
-      "width": 2.882,
-      "height": 1.691,
-      "subtractfrom": 5
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "South",
-      "width": 6.083,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Kitchen south window",
-      "orientation": "South",
-      "width": 1.636,
-      "height": 1.132,
-      "subtractfrom": 7
-    },
-    {
-      "type": "Window: Dining south window",
-      "orientation": "South",
-      "width": 1.082,
-      "height": 1.132,
-      "subtractfrom": 7
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 3.426,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Kitchen west window",
-      "orientation": "West",
-      "width": 0.774,
-      "height": 1.132,
-      "subtractfrom": 10
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.925,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 0.993,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 0.302,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 2.527,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Living west window",
-      "orientation": "West",
-      "width": 1.069,
-      "height": 1.132,
-      "subtractfrom": 15
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 6.083,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Living north window",
-      "orientation": "North",
-      "width": 0.699,
-      "height": 1.766,
-      "subtractfrom": 17
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "East",
-      "width": 4.576,
-      "height": 2.414
-    },
-    {
-      "type": "Door: Living room slider",
-      "orientation": "East",
-      "width": 2.882,
-      "height": 2.146,
-      "subtractfrom": 19
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 0.886,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.28,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.65,
-      "height": 2.414
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.84,
-      "height": 2.08,
-      "subtractfrom": 23
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.575,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "South",
-      "width": 3.503,
-      "height": 2.414
-    },
-    {
-      "type": "Door: Front door",
-      "orientation": "South",
-      "width": 1.069,
-      "height": 2.146,
-      "subtractfrom": 26
-    },
-    {
-      "type": "Window: Hall window",
-      "orientation": "South",
-      "width": 0.723,
-      "height": 1.132,
-      "subtractfrom": 26
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 1.599,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 1.28,
-      "height": 2.414
-    },
-    {
-      "type": "Window: Shower room window",
-      "orientation": "North",
-      "width": 0.628,
-      "height": 1.132,
-      "subtractfrom": 30
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 2.738,
-      "height": 2.414
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.85,
-      "height": 2.08,
-      "subtractfrom": 32
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 2.738,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 1.65,
-      "height": 2.414
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.587,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 0.472,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.178,
-      "height": 2.3615
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.83,
-      "height": 2.04,
-      "subtractfrom": 38
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 3.097,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "East",
-      "width": 2.925,
-      "height": 2.95
-    },
-    {
-      "type": "Window: First floor windows",
-      "orientation": "East",
-      "width": 1.636,
-      "height": 1.299,
-      "subtractfrom": 41
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "South",
-      "width": 6.083,
-      "height": 2.95
-    },
-    {
-      "type": "Window: First floor windows",
-      "orientation": "South",
-      "width": 1.636,
-      "height": 1.299,
-      "subtractfrom": 43
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 3.497,
-      "height": 2.95
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.397,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 0.54,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.599,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "East",
-      "width": 3.221,
-      "height": 2.3615
-    },
-    {
-      "type": "Window: First floor windows",
-      "orientation": "East",
-      "width": 1.636,
-      "height": 1.299,
-      "subtractfrom": 49
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 3.862,
-      "height": 2.3615
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.829,
-      "height": 2.04,
-      "subtractfrom": 51
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 2.315,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.109,
-      "height": 2.3615
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.829,
-      "height": 2.04,
-      "subtractfrom": 54
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 3.097,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "East",
-      "width": 4.236,
-      "height": 2.3615
-    },
-    {
-      "type": "Window: First floor windows",
-      "orientation": "East",
-      "width": 1.636,
-      "height": 1.299,
-      "subtractfrom": 57
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 3.031,
-      "height": 2.85
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 0.988,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 3.299,
-      "height": 2.3615
-    },
-    {
-      "type": "Opening: open plan",
-      "orientation": "",
-      "width": 2.59,
-      "height": 2.3,
-      "subtractfrom": 61
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "South",
-      "width": 3.031,
-      "height": 2.85
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 4.458,
-      "height": 2.85
-    },
-    {
-      "type": "Door: Snug slider",
-      "orientation": "West",
-      "width": 2.824,
-      "height": 2.12,
-      "subtractfrom": 64
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.932,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.099,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: internal",
-      "orientation": "",
-      "width": 1.133,
-      "height": 2.3615
-    },
-    {
-      "type": "Door: internal",
-      "orientation": "",
-      "width": 0.83,
-      "height": 2.04,
-      "subtractfrom": 68
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "South",
-      "width": 0.3,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 0.3,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "West",
-      "width": 2.527,
-      "height": 2.3615
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "North",
-      "width": 2.866,
-      "height": 2.3615
-    },
-    {
-      "type": "Window: First floor windows",
-      "orientation": "North",
-      "width": 1.636,
-      "height": 1.299,
-      "subtractfrom": 73
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 31.484
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 5.199
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 7.454
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 1.059
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 1.013
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 26.242
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 4.559
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 6.213
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.883
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.886
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 11.461
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 1.806
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 2.714
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.386
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.337
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 3.505
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 1.643
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 0.83
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.118
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.271
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 4.518
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 0.683
-    },
-    {
-      "type": "Floor: ground slab",
-      "orientation": "",
-      "area": 1.07
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.152
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.111
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 18.588
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 18.701
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 8.332
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 6.536
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 1.08
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 8.926
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 1.636
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 10.871
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 2.833
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 3.8
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.249
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 12.054
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 12.054
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 9.781
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 4.213
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.647
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 4.847
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 3.505
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 4.518
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 13.512
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 7.316
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 4.723
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.89
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 3.134
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 2.384
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 6.336
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 12.561
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 0.165
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 4.39
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.021
-    },
-    {
-      "type": "Floor: intermediate",
-      "orientation": "",
-      "area": 8.89
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 8.89
-    },
-    {
-      "type": "Wall: external",
-      "orientation": "",
-      "area": 7.071
-    },
-    {
-      "type": "Roof",
-      "orientation": "",
-      "area": 3.107
-    },
-    {
-      "type": "Thermal bridges (area = W/K)",
-      "orientation": "",
-      "area": 0.49
-    }
-  ],
   "floorplan": {
     "floorplan_version": 1,
     "project_name": "near_passivhaus",
     "degreedays": 1243,
-    "heating_MWT": 34.8,
-    "heatpump_flow_rate": 6.1,
+    "heating_MWT": 32.75,
+    "heatpump_flow_rate": 13.76,
     "heatpump_size": 3.5,
     "hot_water_kwh": 2680,
     "hot_water_temperature": 48,
@@ -1913,7 +16,7 @@
       "neighbour": 20
     },
     "element_type": {
-      "Wall: external": {
+      "Wall: external (Rev I)": {
         "uvalue": 0.128
       },
       "Roof": {
@@ -1975,9 +78,9 @@
       }
     },
     "defaults": {
-      "wall_external": "Wall: external",
+      "wall_external": "Wall: external (Rev I)",
       "wall_internal": "Wall: internal",
-      "wall_party": "Wall: external",
+      "wall_party": "Wall: external (Rev I)",
       "window": "Door: internal",
       "door": "Door: internal",
       "floor_ground": "Floor: ground slab",
@@ -2011,7 +114,7 @@
         "level": "L1",
         "name": "Kitchen / dining",
         "heated": true,
-        "temperature": 19.97,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2021,37 +124,19 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            3.942,
-            7.569
-          ],
-          [
-            5.735,
-            7.569
-          ],
-          [
-            5.735,
-            5.088
-          ],
-          [
-            10.025,
-            5.088
-          ],
-          [
-            10.025,
-            10.995
-          ],
-          [
-            3.942,
-            10.995
-          ]
+          [3.942, 7.569],
+          [5.735, 7.569],
+          [5.735, 5.088],
+          [10.025, 5.088],
+          [10.025, 10.995],
+          [3.942, 10.995]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 5.199,
             "boundary": "external"
           },
@@ -2085,18 +170,14 @@
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r4",
         "level": "L1",
         "name": "Living room",
         "heated": true,
-        "temperature": 20.12,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2106,45 +187,21 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            5.735,
-            3.932
-          ],
-          [
-            3.64,
-            3.932
-          ],
-          [
-            3.64,
-            2.939
-          ],
-          [
-            3.942,
-            2.939
-          ],
-          [
-            3.942,
-            0.412
-          ],
-          [
-            10.025,
-            0.412
-          ],
-          [
-            10.025,
-            4.988
-          ],
-          [
-            5.735,
-            4.988
-          ]
+          [5.735, 3.932],
+          [3.64, 3.932],
+          [3.64, 2.939],
+          [3.942, 2.939],
+          [3.942, 0.412],
+          [10.025, 0.412],
+          [10.025, 4.988],
+          [5.735, 4.988]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 4.559,
             "boundary": "external"
           },
@@ -2166,30 +223,36 @@
         ],
         "radiators": [
           {
-            "name": "Type 22 (K2) 1100x600",
-            "heat50k": 1880,
-            "model": "pow",
-            "id": "q138",
-            "length": 1.1,
+            "name": "Bi2 Smart SL 600, 1159x579",
+            "model": "fancoil",
+            "speed": "low",
+            "wk": {
+              "low": 64.9,
+              "medium": 95.1,
+              "high": 115.6
+            },
+            "id": "q147",
+            "length": 1.159,
             "place": {
               "x": 3.942,
               "y": 1.282,
               "axis": "v"
+            },
+            "fan": {
+              "low": 7,
+              "medium": 11,
+              "high": 20
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r5",
         "level": "L1",
         "name": "Hall and stairs",
         "heated": true,
-        "temperature": 20.32,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2199,30 +262,12 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            0.439,
-            5.798
-          ],
-          [
-            3.64,
-            5.798
-          ],
-          [
-            3.64,
-            4.102
-          ],
-          [
-            5.565,
-            4.102
-          ],
-          [
-            5.565,
-            7.397
-          ],
-          [
-            0.439,
-            7.397
-          ]
+          [0.439, 5.798],
+          [3.64, 5.798],
+          [3.64, 4.102],
+          [5.565, 4.102],
+          [5.565, 7.397],
+          [0.439, 7.397]
         ],
         "edges": {
           "0": {
@@ -2248,7 +293,7 @@
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 1.806,
             "boundary": "external"
           },
@@ -2282,18 +327,14 @@
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r6",
         "level": "L1",
         "name": "Shower room",
         "heated": true,
-        "temperature": 21.7,
+        "temperature": 22,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2303,22 +344,10 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            0.439,
-            2.939
-          ],
-          [
-            1.719,
-            2.939
-          ],
-          [
-            1.719,
-            5.677
-          ],
-          [
-            0.439,
-            5.677
-          ]
+          [0.439, 2.939],
+          [1.719, 2.939],
+          [1.719, 5.677],
+          [0.439, 5.677]
         ],
         "edges": {
           "0": {
@@ -2338,7 +367,7 @@
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 1.643,
             "boundary": "external"
           },
@@ -2372,18 +401,14 @@
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 22,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r7",
         "level": "L1",
         "name": "Utility / plant",
         "heated": true,
-        "temperature": 20.57,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2393,22 +418,10 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            1.82,
-            2.939
-          ],
-          [
-            3.47,
-            2.939
-          ],
-          [
-            3.47,
-            5.677
-          ],
-          [
-            1.82,
-            5.677
-          ]
+          [1.82, 2.939],
+          [3.47, 2.939],
+          [3.47, 5.677],
+          [1.82, 5.677]
         ],
         "edges": {
           "0": {
@@ -2428,7 +441,7 @@
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 0.683,
             "boundary": "external"
           },
@@ -2449,18 +462,14 @@
           }
         ],
         "radiators": [],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r8",
         "level": "L2",
         "name": "South bedroom",
         "heated": true,
-        "temperature": 20.38,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2470,37 +479,19 @@
         "qv_comb": 0,
         "height": 2.95,
         "points": [
-          [
-            3.942,
-            7.498
-          ],
-          [
-            5.529,
-            7.498
-          ],
-          [
-            5.529,
-            8.07
-          ],
-          [
-            10.025,
-            8.07
-          ],
-          [
-            10.025,
-            10.995
-          ],
-          [
-            3.942,
-            10.995
-          ]
+          [3.942, 7.498],
+          [5.529, 7.498],
+          [5.529, 8.07],
+          [10.025, 8.07],
+          [10.025, 10.995],
+          [3.942, 10.995]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 8.332,
             "boundary": "external"
           },
@@ -2527,20 +518,39 @@
               "y": 9.37,
               "axis": "v"
             }
+          },
+          {
+            "name": "Loft FWS03 duct, 38%",
+            "model": "fancoil",
+            "speed": "low",
+            "wk": {
+              "low": 29.7,
+              "medium": 40,
+              "high": 49.7
+            },
+            "id": "q148",
+            "length": 0.3,
+            "place": {
+              "x": 7.494,
+              "y": 8.07,
+              "axis": "h"
+            },
+            "unit": "Loft FWS03",
+            "fan": {
+              "low": 10,
+              "medium": 10,
+              "high": 16
+            }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r9",
         "level": "L2",
         "name": "Middle bedroom",
         "heated": true,
-        "temperature": 20.38,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2550,37 +560,19 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            6.928,
-            4.108
-          ],
-          [
-            8.325,
-            4.108
-          ],
-          [
-            8.325,
-            4.749
-          ],
-          [
-            10.025,
-            4.749
-          ],
-          [
-            10.025,
-            7.97
-          ],
-          [
-            6.928,
-            7.97
-          ]
+          [6.928, 4.108],
+          [8.325, 4.108],
+          [8.325, 4.749],
+          [10.025, 4.749],
+          [10.025, 7.97],
+          [6.928, 7.97]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 2.833,
             "boundary": "external"
           },
@@ -2607,20 +599,34 @@
               "y": 6.24,
               "axis": "v"
             }
+          },
+          {
+            "name": "Loft FWS03 duct, 18%",
+            "model": "fancoil",
+            "speed": "low",
+            "wk": {
+              "low": 14.1,
+              "medium": 19,
+              "high": 23.5
+            },
+            "id": "q151",
+            "length": 0.225,
+            "unit": "Loft FWS03",
+            "fan": {
+              "low": 10,
+              "medium": 10,
+              "high": 16
+            }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r10",
         "level": "L2",
         "name": "North bedroom",
         "heated": true,
-        "temperature": 20.2,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2630,37 +636,19 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            8.426,
-            3.937
-          ],
-          [
-            6.928,
-            3.937
-          ],
-          [
-            6.928,
-            0.412
-          ],
-          [
-            10.025,
-            0.412
-          ],
-          [
-            10.025,
-            4.648
-          ],
-          [
-            8.426,
-            4.648
-          ]
+          [8.426, 3.937],
+          [6.928, 3.937],
+          [6.928, 0.412],
+          [10.025, 0.412],
+          [10.025, 4.648],
+          [8.426, 4.648]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 9.781,
             "boundary": "external"
           },
@@ -2687,20 +675,34 @@
               "y": 1.56,
               "axis": "v"
             }
+          },
+          {
+            "name": "Loft FWS03 duct, 18%",
+            "model": "fancoil",
+            "speed": "low",
+            "wk": {
+              "low": 14.1,
+              "medium": 19,
+              "high": 23.5
+            },
+            "id": "q150",
+            "length": 0.225,
+            "unit": "Loft FWS03",
+            "fan": {
+              "low": 10,
+              "medium": 10,
+              "high": 16
+            }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r11",
         "level": "L2",
         "name": "Snug",
         "heated": true,
-        "temperature": 20.19,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2710,22 +712,10 @@
         "qv_comb": 0,
         "height": 2.85,
         "points": [
-          [
-            0.439,
-            2.939
-          ],
-          [
-            3.47,
-            2.939
-          ],
-          [
-            3.47,
-            7.397
-          ],
-          [
-            0.439,
-            7.397
-          ]
+          [0.439, 2.939],
+          [3.47, 2.939],
+          [3.47, 7.397],
+          [0.439, 7.397]
         ],
         "edges": {
           "0": {
@@ -2745,7 +735,7 @@
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 7.316,
             "boundary": "external"
           },
@@ -2774,18 +764,14 @@
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "ufh": []
       },
       {
         "id": "r12",
         "level": "L2",
         "name": "Landing and stairs",
         "heated": true,
-        "temperature": 20.28,
+        "temperature": 20,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2795,45 +781,21 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            3.642,
-            4.098
-          ],
-          [
-            5.675,
-            4.098
-          ],
-          [
-            5.675,
-            2.828
-          ],
-          [
-            6.808,
-            2.828
-          ],
-          [
-            6.808,
-            7.97
-          ],
-          [
-            5.63,
-            7.97
-          ],
-          [
-            5.63,
-            7.398
-          ],
-          [
-            3.642,
-            7.398
-          ]
+          [3.642, 4.098],
+          [5.675, 4.098],
+          [5.675, 2.828],
+          [6.808, 2.828],
+          [6.808, 7.97],
+          [5.63, 7.97],
+          [5.63, 7.398],
+          [3.642, 7.398]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 0.165,
             "boundary": "external"
           },
@@ -2848,19 +810,34 @@
             "boundary": "external"
           }
         ],
-        "radiators": [],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 20,
-          "temp_auto": false
-        }
+        "radiators": [
+          {
+            "name": "Loft FWS03 duct, 26%",
+            "model": "fancoil",
+            "speed": "low",
+            "wk": {
+              "low": 20.3,
+              "medium": 27.4,
+              "high": 34
+            },
+            "id": "q154",
+            "length": 0.4,
+            "unit": "Loft FWS03",
+            "fan": {
+              "low": 10,
+              "medium": 10,
+              "high": 16
+            }
+          }
+        ],
+        "ufh": []
       },
       {
         "id": "r13",
         "level": "L2",
         "name": "Bathroom",
         "heated": true,
-        "temperature": 21.78,
+        "temperature": 22,
         "temp_auto": false,
         "ach": 0,
         "n_min": 0,
@@ -2870,45 +847,21 @@
         "qv_comb": 0,
         "height": null,
         "points": [
-          [
-            3.642,
-            2.939
-          ],
-          [
-            3.942,
-            2.939
-          ],
-          [
-            3.942,
-            0.412
-          ],
-          [
-            6.808,
-            0.412
-          ],
-          [
-            6.808,
-            2.727
-          ],
-          [
-            5.574,
-            2.727
-          ],
-          [
-            5.574,
-            3.927
-          ],
-          [
-            3.642,
-            3.927
-          ]
+          [3.642, 2.939],
+          [3.942, 2.939],
+          [3.942, 0.412],
+          [6.808, 0.412],
+          [6.808, 2.727],
+          [5.574, 2.727],
+          [5.574, 3.927],
+          [3.642, 3.927]
         ],
         "edges": {},
         "floor": null,
         "ceiling": null,
         "extra": [
           {
-            "type": "Wall: external",
+            "type": "Wall: external (Rev I)",
             "area": 7.071,
             "boundary": "external"
           },
@@ -2937,11 +890,7 @@
             }
           }
         ],
-        "ufh": [],
-        "before_solve": {
-          "temperature": 22,
-          "temp_auto": false
-        }
+        "ufh": []
       }
     ],
     "openings": [
@@ -3221,7 +1170,7 @@
         "type": "Door: internal"
       }
     ],
-    "next_id": 146,
+    "next_id": 157,
     "ventilation_method": "en12831",
     "ventilation": {
       "q50": 0.307,
@@ -3243,6 +1192,598 @@
       "fitting": 100,
       "rooms": {},
       "catalogue": null
+    },
+    "cooling": {
+      "site": {
+        "lat": 53.12,
+        "lon": -4.13,
+        "year": 2022
+      },
+      "house": {
+        "build": {
+          "wall": "light",
+          "roof": "light",
+          "floor": "heavy",
+          "inside": "light",
+          "upper": "light"
+        },
+        "insulation": "cellulose",
+        "horizon": [9, 12, 10, 2, 3, 4, 4, 3, 5, 6, 8, 5, 9, 11, 11, 13, 14, 16, 17, 14, 25, 11, 30, 29, 24, 24, 23, 28, 30, 26, 21, 15, 14, 20, 22, 16],
+        "ventilation_rate": 0.71,
+        "open": [
+          "fine",
+          "night"
+        ],
+        "setpoint": 23
+      },
+      "rooms": {
+        "r8": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 76
+          },
+          "cooled": true,
+          "items": [
+            {
+              "kind": "adult",
+              "count": 2,
+              "time": "night"
+            },
+            {
+              "kind": "charger"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.04
+            }
+          ]
+        },
+        "r9": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 76
+          },
+          "cooled": true,
+          "items": [
+            {
+              "kind": "child",
+              "count": 1,
+              "time": "early"
+            },
+            {
+              "kind": "charger"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.04
+            }
+          ]
+        },
+        "r10": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 76
+          },
+          "cooled": true,
+          "items": [
+            {
+              "kind": "child",
+              "count": 1,
+              "time": "early"
+            },
+            {
+              "kind": "charger"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.04
+            }
+          ]
+        },
+        "r11": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 166
+          },
+          "limit": 1100,
+          "items": [
+            {
+              "kind": "computer",
+              "name": "Laptop",
+              "kwh": 0.1
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.05
+            }
+          ],
+          "cooled": true
+        },
+        "r12": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 256
+          },
+          "limit": 1500,
+          "cooled": true,
+          "items": [
+            {
+              "kind": "lights",
+              "kwh": 0.04
+            }
+          ]
+        },
+        "r13": {
+          "roof": {
+            "tilt": 22.5,
+            "azimuth": 256
+          },
+          "items": [
+            {
+              "kind": "lights",
+              "kwh": 0.06
+            }
+          ]
+        },
+        "r4": {
+          "limit": 700,
+          "cooled": true,
+          "items": [
+            {
+              "kind": "adult",
+              "count": 2,
+              "time": [
+                [9, 17, 0.4],
+                [19, 22, 0.9]
+              ]
+            },
+            {
+              "kind": "child",
+              "count": 2,
+              "time": [
+                [9, 16, 0.25],
+                [16, 20, 0.4]
+              ]
+            },
+            {
+              "kind": "tv",
+              "name": "LG OLED TV"
+            },
+            {
+              "kind": "computer"
+            },
+            {
+              "kind": "hifi"
+            },
+            {
+              "kind": "router"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.15
+            }
+          ]
+        },
+        "r3": {
+          "items": [
+            {
+              "kind": "adult",
+              "count": 2,
+              "time": [
+                [7, 9, 0.6],
+                [9, 17, 0.15],
+                [17, 19, 0.7]
+              ]
+            },
+            {
+              "kind": "child",
+              "count": 2,
+              "time": [
+                [7, 9, 0.5],
+                [9, 16, 0.1],
+                [16, 20, 0.4]
+              ]
+            },
+            {
+              "kind": "fridge"
+            },
+            {
+              "kind": "cooker"
+            },
+            {
+              "kind": "microwave"
+            },
+            {
+              "kind": "kettle"
+            },
+            {
+              "kind": "toaster"
+            },
+            {
+              "kind": "dishwasher"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.2
+            }
+          ],
+          "cooled": true
+        },
+        "r5": {
+          "items": [
+            {
+              "kind": "lights",
+              "kwh": 0.05
+            }
+          ]
+        },
+        "r6": {
+          "items": [
+            {
+              "kind": "lights",
+              "kwh": 0.03
+            }
+          ]
+        },
+        "r7": {
+          "items": [
+            {
+              "kind": "cylinder"
+            },
+            {
+              "kind": "controls"
+            },
+            {
+              "kind": "mvhr"
+            },
+            {
+              "kind": "washer"
+            },
+            {
+              "kind": "dryer"
+            },
+            {
+              "kind": "lights",
+              "kwh": 0.01
+            }
+          ]
+        }
+      },
+      "windows": {
+        "o16": {
+          "shading": {
+            "overhang": {
+              "depth": 0.26,
+              "above": 1.5,
+              "left": 4.38,
+              "right": 1.78
+            }
+          },
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.7,
+              "inside": true,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ]
+        },
+        "o21": {
+          "shading": {
+            "overhang": {
+              "depth": 0.45,
+              "above": 0.45,
+              "left": 8.68,
+              "right": 1.6
+            }
+          },
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.7,
+              "inside": true,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ]
+        },
+        "o22": {
+          "shading": {
+            "overhang": {
+              "depth": 0.45,
+              "above": 0.45,
+              "left": 5.08,
+              "right": 5.2
+            }
+          },
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.7,
+              "inside": true,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ]
+        },
+        "o23": {
+          "shading": {
+            "overhang": {
+              "depth": 0.45,
+              "above": 0.45,
+              "left": 1.49,
+              "right": 8.79
+            }
+          },
+          "panes": 3,
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.7,
+              "inside": true,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ]
+        },
+        "o17": {
+          "opening": "fixed",
+          "shading": {
+            "canopy": {
+              "depth": 2.06,
+              "above": 0.4,
+              "left": 2.38,
+              "right": 5.85,
+              "lets": 0.3
+            }
+          },
+          "glass": 0.97
+        },
+        "o20": {
+          "shading": {
+            "canopy": {
+              "depth": 2.06,
+              "above": 0.4,
+              "left": 2.69,
+              "right": 3.56,
+              "lets": 0.3
+            }
+          },
+          "opening": {
+            "kind": "slide",
+            "width": 1.23,
+            "height": 2.146,
+            "z": 1.07
+          },
+          "glass": 4.73
+        },
+        "o19": {
+          "opening": "fixed",
+          "measures": [
+            {
+              "kind": "canopy",
+              "shading": {
+                "canopy": {
+                  "depth": 2,
+                  "above": 0.3,
+                  "left": 0.5,
+                  "right": 0.8
+                }
+              },
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ],
+          "glass": 4.37
+        },
+        "o24": {
+          "shading": {
+            "left_fin": {
+              "depth": 3.53,
+              "gap": 0.68,
+              "above": 3,
+              "below": 1
+            }
+          },
+          "open": [
+            "fine",
+            "night"
+          ],
+          "opening": {
+            "kind": "hinged",
+            "width": 0.97,
+            "height": 1.03,
+            "z": 1.6,
+            "hung": "top"
+          }
+        },
+        "o25": {
+          "shading": {
+            "right_fin": {
+              "depth": 3.53,
+              "gap": 2.06,
+              "above": 3,
+              "below": 1
+            }
+          },
+          "opening": {
+            "kind": "hinged",
+            "width": 0.67,
+            "height": 1.03,
+            "z": 1.6,
+            "hung": "top"
+          }
+        },
+        "o26": {
+          "glass": 0.41,
+          "shading": {
+            "left_fin": {
+              "depth": 3.57,
+              "gap": 1.08,
+              "above": 4,
+              "below": 1
+            },
+            "overhang": {
+              "depth": 1.58,
+              "above": 0.2,
+              "left": 1.08,
+              "right": 1.3
+            }
+          }
+        },
+        "o27": {
+          "shading": {
+            "left_fin": {
+              "depth": 3.57,
+              "gap": 0.2,
+              "above": 4,
+              "below": 1
+            },
+            "overhang": {
+              "depth": 1.58,
+              "above": 0.2,
+              "left": 0.2,
+              "right": 2.53
+            }
+          }
+        },
+        "o28": {
+          "shading": {
+            "right_fin": {
+              "depth": 2.5,
+              "gap": 1.84,
+              "above": 4,
+              "below": 1
+            }
+          },
+          "opening": {
+            "kind": "hinged",
+            "width": 0.53,
+            "height": 1.03,
+            "z": 1.6,
+            "hung": "top"
+          }
+        },
+        "o29": {
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.2,
+              "inside": false
+            }
+          ],
+          "opening": {
+            "kind": "slide",
+            "width": 1.2,
+            "height": 2.12,
+            "z": 1.06
+          },
+          "open": [
+            "fine"
+          ],
+          "shading": {
+            "overhang": {
+              "depth": 0.23,
+              "above": 1.4,
+              "left": 1.68,
+              "right": 1.68
+            }
+          },
+          "glass": 4.41
+        },
+        "o15": {
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.2,
+              "inside": false,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ],
+          "opening": {
+            "kind": "hinged",
+            "width": 0.98,
+            "height": 1.03,
+            "z": 1.6,
+            "hung": "top"
+          }
+        },
+        "o14": {
+          "measures": [
+            {
+              "kind": "shade",
+              "share": 0.2,
+              "inside": false,
+              "when": {
+                "months": [5, 9],
+                "reaches": 20
+              }
+            }
+          ],
+          "opening": {
+            "kind": "hinged",
+            "width": 0.65,
+            "height": 1.03,
+            "z": 1.6,
+            "hung": "top"
+          }
+        },
+        "o18": {
+          "shading": {
+            "overhang": {
+              "depth": 0.26,
+              "above": 1.5,
+              "left": 1.78,
+              "right": 4.38
+            }
+          }
+        }
+      },
+      "system": {
+        "pump": 3400,
+        "hot_water": [2, 4],
+        "flow": 7,
+        "back": 12,
+        "margin": 0
+      },
+      "checks": {
+        "nation": "wales"
+      },
+      "doors": {
+        "o31": {
+          "kind": "door",
+          "open": [0, 24]
+        }
+      }
+    },
+    "ufh_design": {
+      "dT": 5,
+      "heated": 100,
+      "replace": true,
+      "rooms": {},
+      "build_up": {
+        "flooring": 0.1,
+        "spacing": 150,
+        "pipe_diameter": 16,
+        "slab": 65,
+        "pipe_height": 0,
+        "slab_conductivity": 1.2,
+        "insulation": 5
+      }
     }
   }
 }
