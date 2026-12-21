@@ -9,6 +9,7 @@
 //   fans:    { fan coil id: { id, power: W, typical } }, the fan it has or shares, in heated rooms
 //   names:   { room id: name }
 //   uses:    { room id: use }
+//   sleeping: { bedroom id: people }
 //   types:   { element type that stores heat: kind, as in house.build }
 //   assumed: what the plan does not say and was filled in: [{ what, value, where: [names] }], for the user to check
 //   notes:   things in the plan that could not be modelled as drawn
@@ -16,7 +17,8 @@
 // What the heating calculation has no need for is kept under plan.cooling, all of it optional but the place:
 //   site:    { lat, lon, horizon, ground: { mean, swing, warmest_day } }
 //   house:   { horizon, reveal, frame, people_home, open, measures, build: { wall, roof, floor, inside, upper }, insulation, ventilation_rate, bedroom_doors, setpoint }
-//   rooms:   { room id: { use, people, gains, cooled, setpoint, roof: { tilt, azimuth } } }
+//   rooms:   { room id: { use, people, items, gains, cooled, setpoint, roof: { tilt, azimuth } } }
+//            items: who and what gives off heat in it, see cooling_gains.js. gains: W for each hour instead. With neither, typical for its use
 //   windows: { opening id: { g, panes, glass, frame, opening, open, shading, measures } }
 //            rooflights are extra areas under a room, with the id "room id/place in the list": also { width, height, count, tilt, azimuth }
 //            opening: "fixed" or { kind, width, height, z, hung: "side" or "top", angle }, angle: the most it opens, for the checks
@@ -32,10 +34,11 @@
 //   setpoint: C that cooled rooms are held at, the house's for rooms without their own
 // Settings of a window or room are used over those of its type, and those over the house's.
 //
-// Requires: floorplan_model.js
+// Requires: floorplan_model.js, cooling_gains.js
 var cooling_plan = (function() {
 
     var M = typeof floorplan_model!=="undefined" ? floorplan_model : require('../floorplan/floorplan_model.js');
+    var G = typeof cooling_gains!=="undefined" ? cooling_gains : require('./cooling_gains.js');
 
     var HOUSE = {
         horizon: 10,                // degrees up that surroundings hide, all round
@@ -162,7 +165,7 @@ var cooling_plan = (function() {
         function first() { for (var i=0; i<arguments.length; i++) if (arguments[i]!==undefined && arguments[i]!==null) return arguments[i]; }
 
         // ---- rooms
-        var levels = {}, z = 0, by_id = {}, uses = {}, counts = {}, i;
+        var levels = {}, z = 0, by_id = {}, uses = {}, counts = {}, sleeping = {}, i;
         plan.levels.forEach(function(l) { levels[l.id] = z; z += 1*l.height + 0.25; });
         plan.rooms.forEach(function(r) {
             by_id[r.id] = r;
@@ -174,15 +177,19 @@ var cooling_plan = (function() {
         var en = plan.ventilation_method==="en12831", vent = plan.ventilation || {}, q50 = 1*vent.q50 || 0;
         var rooms = {}, list = plan.rooms.filter(function(r) { return levels[r.level]!==undefined; }).map(function(r) {
             var s = set.rooms[r.id] || {}, info = a.info[r.id], people = s.people;
-            if (uses[r.id]==="bedroom" && people===undefined) { people = r===bedrooms[0] ? 2 : 1; assume("People sleeping", people, name(r.id)); }
+            if (uses[r.id]==="bedroom" && people===undefined) { people = r===bedrooms[0] ? 2 : 1; if (!s.items && s.gains===undefined) assume("People sleeping", people, name(r.id)); }
+            if (uses[r.id]==="bedroom") sleeping[r.id] = people;
             return rooms[r.id] = {
                 id: r.id, z: levels[r.level], area: info.area, volume: info.area*info.height, heated: !!r.heated, heat_to: r.heated ? 1*r.temperature : undefined,
-                gains: s.gains!==undefined ? s.gains : r.heated ? typical_gains(uses[r.id], people || 0, counts[uses[r.id]]) : 0,
+                gains: s.gains!==undefined ? s.gains : s.items ? G.read(s.items).gains : r.heated ? typical_gains(uses[r.id], people || 0, counts[uses[r.id]]) : 0,
                 supply: en ? (1*r.qv_sup || 0)/3.6*house.ventilation_rate : 0, extract: en ? (1*r.qv_exh || 0)/3.6*house.ventilation_rate : 0,
                 infiltration: en ? 0 : 1*r.ach || 0, bridges: 0, ground_bridges: 0
             };
         });
-        if (list.some(function(r) { return r.heated; }) && Object.keys(set.rooms).every(function(k) { return set.rooms[k].gains===undefined; })) assume("Heat from people and appliances", "typical for each use of room");
+        plan.rooms.forEach(function(r) {
+            var s = set.rooms[r.id] || {};
+            if (r.heated && s.gains===undefined && !s.items) assume("Heat from people and appliances", "typical for each use of room", name(r.id));
+        });
         if (!en) assume("Fresh air in summer, before windows are opened", "the air change rates entered for heating");
         else if (!(q50>0)) assume("Infiltration", "none, as there is no air test result");
         if (en && house.ventilation_rate===1 && list.some(function(r) { return r.supply || r.extract; })) assume("Mechanical ventilation", "runs at the flows entered for heating design");
@@ -477,7 +484,7 @@ var cooling_plan = (function() {
             design: { units: design, system: Object.assign({ water: water }, system),
                       cooling: Object.assign({ units: design.filter(function(u) { return u.gives>0; }).map(function(u) { return { room: u.room, setpoint: u.setpoint, wk: u.wk, water: water, fans: u.fans }; }) },
                                              c.cooling, { pump: system.pump>0 ? 1*system.pump : null, blocked_hours: system.hot_water }) },
-            fans: fan_of, names: a.names, uses: uses, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
+            fans: fan_of, names: a.names, uses: uses, sleeping: sleeping, types: types, leaks: leaks, assumed: Object.keys(assumed).map(function(k) { return assumed[k]; }), notes: a.warnings.concat(notes)
         };
     }
 

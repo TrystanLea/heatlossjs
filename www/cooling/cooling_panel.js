@@ -84,7 +84,7 @@ var cooling_panel = (function() {
         var css = document.createElement("link");
         css.rel = "stylesheet"; css.href = FOLDER+"cooling_panel.css"+VERSION;
         document.head.appendChild(css);
-        loading = Promise.all(["cooling_model.js", "cooling_plan.js", "cooling_weather.js", "cooling_checks.js", "cooling_report.js"].map(script)).then(function() { store.loaded = true; })
+        loading = Promise.all(["cooling_model.js", "cooling_gains.js", "cooling_plan.js", "cooling_weather.js", "cooling_checks.js", "cooling_report.js"].map(script)).then(function() { store.loaded = true; })
             .catch(function(e) { store.problem = e.message; loading = null; });
         return loading;
     }
@@ -157,6 +157,57 @@ var cooling_panel = (function() {
         return { value: room.air[top], time: result.t0+top*3600e3 };
     }
     function compass(b) { return HORIZON[Math.round(b/45)%8]; }
+
+    // ---------------------------------------------------------------------
+    // Who and what gives off heat in a room
+    // ---------------------------------------------------------------------
+    var contents = {
+        props: { items: Array, use: String, people: Number, watts: Number },        // items: undefined while the room is taken as typical. watts: mean of its gains
+        emits: ["change"],
+        data: function() { return { KINDS: cooling_gains.KINDS, TIMES: cooling_gains.TIMES }; },
+        template: `<div class="cp-gains">
+          <div class="cp-sub">People, lights and appliances <small class="fp-muted">{{ Math.round(watts) }} W on average</small></div>
+          <template v-if="!items">
+            <p class="fp-muted">Taken as typical for a {{ use }} room.</p>
+            <button class="fp-link" @click="$emit('change', start())">List what is in this room</button>
+          </template>
+          <template v-else>
+            <div v-for="(q,i) in rows" :key="i" class="cp-measure">
+              <button class="fp-x" @click="drop(i)" title="Remove" :aria-label="'Remove '+q.name">×</button>
+              <div class="fp-grid2">
+                <div class="fp-field"><select :value="q.item.kind" aria-label="What it is" @change="swap(i, $event.target.value)"><option v-for="(k,id) in KINDS" :key="id" :value="id">{{ id==q.item.kind ? q.name : k.name }}</option></select></div>
+                <div class="fp-field"><select :value="own_time(q) ? 'own' : q.item.time" :aria-label="'When, '+q.name" @change="edit(i, 'time', $event.target.value)"><option v-for="(t,id) in TIMES" :key="id" :value="id">{{ t.name }}</option><option v-if="own_time(q)" value="own">Hours set in the file</option></select></div>
+              </div>
+              <div class="cp-amounts">
+                <template v-if="q.item.living"><div class="fp-unit"><input type="number" min="0" step="1" :value="q.item.count" :aria-label="'How many, '+q.name" @change="edit(i, 'count', $event.target.value)"><span>of {{ q.item.watts }} W</span></div></template>
+                <template v-else>
+                  <div class="fp-unit"><input type="number" min="0" step="0.1" :value="q.item.kwh" :aria-label="'kWh a day, '+q.name" @change="edit(i, 'kwh', $event.target.value)"><span>kWh a day</span></div>
+                  <div class="fp-unit" title="The rest goes down the drain, into steam, or out with the air of a cooker hood"><input type="number" min="0" max="100" step="5" :value="Math.round(q.item.share*100)" :aria-label="'Share that stays in the room, '+q.name" @change="edit(i, 'share', $event.target.value==='' ? '' : Math.min(1, Math.max(0, $event.target.value/100)))"><span>% stays</span></div>
+                </template>
+                <b>{{ q.mean.toFixed(q.mean<9.95 ? 1 : 0) }} W</b>
+              </div>
+            </div>
+            <p class="fp-muted" v-if="!rows.length">Nothing here gives off heat.</p>
+            <button class="fp-link" @click="add">+ Add</button>
+            <button class="fp-link" @click="$emit('change', undefined)">Back to typical</button>
+          </template>
+        </div>`,
+        computed: { rows: function() { return cooling_gains.read(this.items).rows; } },
+        methods: {
+            start: function() { return cooling_gains.typical(this.use, this.people); },
+            own_time: function(q) { return Array.isArray(q.item.time); },
+            changed: function(work) { var list = clone(this.items); work(list); this.$emit("change", list); },
+            add: function() { this.changed(function(list) { list.push({ kind: "other" }); }); },
+            drop: function(i) { this.changed(function(list) { list.splice(i, 1); }); },
+            swap: function(i, kind) { this.changed(function(list) { list[i] = { kind: kind }; }); },
+            // left empty, it is as usual for its kind again
+            edit: function(i, key, v) {
+                if (v==="own") return;
+                this.changed(function(list) { if (v==="") delete list[i][key]; else list[i][key] = key==="time" ? v : Math.max(0, 1*v || 0); });
+                this.$forceUpdate();
+            }
+        }
+    };
 
     // ---------------------------------------------------------------------
     // Shades of a window, or of every window that has none of its own
@@ -385,7 +436,7 @@ var cooling_panel = (function() {
     // The tab
     // ---------------------------------------------------------------------
     var panel = {
-        components: { "cooling-window": window_card, "cooling-shades": shades, "cooling-chart": chart },
+        components: { "cooling-window": window_card, "cooling-gains": contents, "cooling-shades": shades, "cooling-chart": chart },
         props: { plan: Object, selected: Object },      // selected: { kind: "room" or "opening", id } or null
         emits: ["change", "pick", "paint", "coil"],
         data: function() { return { store: store, SPEEDS: SPEEDS, BUILDS: BUILDS, USES: USES, WAYS: WAYS, HORIZON: HORIZON, HOT_WATER: HOT_WATER, place_text: null, report_blocked: false }; },
@@ -508,9 +559,11 @@ var cooling_panel = (function() {
             <template v-if="room.heated">
               <div class="fp-grid3">
                 <div class="fp-field"><label>Used as</label><select :value="q.uses[room.id]" @change="put(['rooms',room.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></div>
-                <div class="fp-field" v-if="q.uses[room.id]=='bedroom'"><label>People sleeping</label><input type="number" min="0" max="6" :value="room_set(room).people" placeholder="assumed" @change="put(['rooms',room.id,'people'], $event.target.value==='' ? undefined : Math.max(0, 1*$event.target.value))"></div>
+                <div class="fp-field" v-if="q.uses[room.id]=='bedroom' && !room_set(room).items"><label>People sleeping</label><input type="number" min="0" max="6" :value="room_set(room).people" placeholder="assumed" @change="put(['rooms',room.id,'people'], $event.target.value==='' ? undefined : Math.max(0, 1*$event.target.value))"></div>
                 <div class="fp-field"><label>Cool to</label><div class="fp-unit"><input type="number" step="0.5" min="18" max="30" :value="room_set(room).cooled ? room_set(room).setpoint || cool_to : undefined" placeholder="not cooled" @change="$event.target.value ? set_setpoint(room, $event) : set_cooled(room, false)"><span>°C</span></div></div>
               </div>
+              <p class="fp-muted" v-if="room_set(room).gains!==undefined">Heat from people and appliances is set by the hour in the file: {{ fmt(gains_of(room.id)) }} W on average.</p>
+              <cooling-gains v-else :items="room_set(room).items" :use="q.uses[room.id]" :people="sleeping(room)" :watts="gains_of(room.id)" @change="put(['rooms',room.id,'items'], $event)"></cooling-gains>
             </template>
             <div class="fp-grid2" v-if="has_roof">
               <div class="fp-field"><label>Roof slope</label><div class="fp-unit"><input type="number" min="0" max="80" step="5" :value="(room_set(room).roof || {}).tilt" placeholder="flat" @change="set_roof('tilt', $event.target.value)"><span>°</span></div></div>
@@ -604,12 +657,14 @@ var cooling_panel = (function() {
           </details>
 
           <details class="fp-section" v-if="q" :open="store.open.rooms" @toggle="store.open.rooms=$event.target.open">
-            <summary>Room use and heating <small>{{ rooms.length }} rooms</small></summary>
-            <p class="fp-muted">How a room is used sets the heat from people and appliances in it, cooled or not.</p>
+            <summary>Room use, gains and heating <small>{{ fmt(house_gains.mean) }} W</small></summary>
+            <p class="fp-muted">People, lights and appliances warm the room they are in. Click a room below or on the plan to list what is in it. Those without a list are taken as typical for their use.</p>
             <table class="fp-table cp-rooms">
-              <tr><th>Room</th><th>Used as</th></tr>
-              <tr v-for="r in rooms" :key="r.id"><td>{{ q.names[r.id] }}</td><td><select :value="q.uses[r.id]" :aria-label="'Use of '+q.names[r.id]" @change="put(['rooms',r.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></td></tr>
+              <tr><th>Room</th><th>Used as</th><th class="num" title="Heat from people, lights and appliances, averaged over the year">Gains W</th><th class="num" title="Heat the room needs in the year of weather chosen, after its gains and the sun">Heating kWh</th></tr>
+              <tr v-for="r in rooms" :key="r.id"><td><button class="fp-link cp-coil" @click="$emit('pick', { kind: 'room', id: r.id })">{{ q.names[r.id] }}</button></td><td><select :value="q.uses[r.id]" :aria-label="'Use of '+q.names[r.id]" @change="put(['rooms',r.id,'use'], $event.target.value)"><option v-for="u in USES" :key="u">{{ u }}</option></select></td><td class="num">{{ fmt(gains_of(r.id)) }}<br v-if="!listed(r)"><small v-if="!listed(r)" class="fp-muted">typical</small></td><td class="num">{{ heating_of(r.id) }}</td></tr>
+              <tr><td><b>House</b></td><td></td><td class="num"><b>{{ fmt(house_gains.mean) }}</b></td><td class="num"><b>{{ heating_of(null) }}</b></td></tr>
             </table>
+            <p class="fp-muted" v-if="house_gains.listed">In the rooms with a list: {{ fmt(house_gains.people) }} W from people and animals, {{ house_gains.electricity.toFixed(1) }} kWh of electricity a day, and at most {{ +house_gains.most.toFixed(1) }} people at once. Set these beside your meter, less the heat pump and car, and who lives there.</p>
             <div class="fp-grid2" style="margin-top:12px" v-if="q.input.heating.thermostat">
               <div class="fp-field"><label>Heating thermostat in</label><select :value="q.input.heating.thermostat" @change="put(['heating','thermostat'], $event.target.value)"><option v-for="r in rooms" :key="r.id" :value="r.id">{{ q.names[r.id] }}</option></select></div>
               <div class="fp-field"><label>Heats it to</label><div class="fp-unit"><input type="number" step="0.5" min="10" max="25" :value="q.input.heating.setpoint" @change="set_heating_to($event)"><span>°C</span></div></div>
@@ -768,6 +823,14 @@ var cooling_panel = (function() {
                 return out;
             },
             room_set: function(r) { return (this.cooling.rooms || {})[r.id] || {}; },
+            gains_of: function(id) { var r = this.q.input.rooms.filter(function(r) { return r.id===id; })[0]; return r ? cooling_gains.mean(r.gains) : 0; },
+            listed: function(r) { var s = this.room_set(r); return !!s.items || s.gains!==undefined; },
+            sleeping: function(r) { return this.q.sleeping[r.id] || 0; },
+            // kWh of heating in the year, of a room or of the house for null, with all that is set in place
+            heating_of: function(id) {
+                var result = this.cooled || this.passive, list = result ? result.rooms.filter(function(r) { return id===null || r.id===id; }) : [];
+                return list.length ? this.fmt(Math.max(0, list.reduce(function(a, r) { return a+r.heating_kwh; }, 0))) : "–";
+            },
 
             // ---- weather
             set_place: function(text) {
@@ -975,6 +1038,21 @@ var cooling_panel = (function() {
         }
     };
     Object.assign(panel.computed, {
+        // Heat from people and appliances in the house, and what the lists of its rooms add up to
+        house_gains: function() {
+            var self = this, out = { mean: 0, people: 0, electricity: 0, most: 0, listed: 0 }, home = [];
+            for (var h=0; h<24; h++) home.push(0);
+            this.q.input.rooms.forEach(function(r) { out.mean += cooling_gains.mean(r.gains); });
+            this.plan.rooms.forEach(function(r) {
+                var s = self.room_set(r), g;
+                if (!s.items || s.gains!==undefined) return;
+                g = cooling_gains.read(s.items);
+                out.listed++; out.people += g.people; out.electricity += g.electricity;
+                g.at_home.forEach(function(x, h) { home[h] += x; });
+            });
+            out.most = Math.max.apply(null, home);
+            return out;
+        },
         show_loads: function() { return this.sized && this.units.length>0 && !!this.active; },
         sys: function() { return this.q.design.system; },
         hot_water: function() { var h = this.sys.hot_water; return !h ? "" : (HOT_WATER.filter(function(t) { return same(t[2], h); })[0] || ["own"])[0]; },

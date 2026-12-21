@@ -178,7 +178,7 @@ How it works:
 - **Weather is asked for only when the button is pressed.** The last year fetched is kept in the browser. Files opened by the user are not kept.
 - **Hooks in `floorplan.js`:** where `cooling` is used. Besides the tab, they keep settings with a construction that is renamed, and with rooflights when one before them in the list is removed.
 
-Not in the tab yet: fin heights, rooflights that open, roofs of two slopes, stairs, ground temperature, gains of one's own, ventilation in summer, warmer climates, and choosing more than one year at a time. Those that `cooling_plan.js` reads can be set in the file.
+Not in the tab yet: fin heights, rooflights that open, roofs of two slopes, stairs, ground temperature, ventilation in summer, warmer climates, and choosing more than one year at a time. Those that `cooling_plan.js` reads can be set in the file.
 
 ### 4. Active cooling design
 

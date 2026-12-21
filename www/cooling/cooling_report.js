@@ -13,10 +13,11 @@
 //   series, at, t0, shown          the chart: lines, the hour to centre on, when they start, and the room's name
 //   document_o, tested, remarks, reminders     overheating checks as in cooling_checks.js, or null if not run
 // }
-// Text from the plan is escaped with esc(), as plans can come from other people. Requires: cooling_plan.js, floorplan_model.js
+// Text from the plan is escaped with esc(), as plans can come from other people. Requires: cooling_plan.js, cooling_gains.js, floorplan_model.js
 var cooling_report = (function() {
 
     var P = typeof cooling_plan!=="undefined" ? cooling_plan : require('./cooling_plan.js');
+    var G = typeof cooling_gains!=="undefined" ? cooling_gains : require('./cooling_gains.js');
     var M = typeof floorplan_model!=="undefined" ? floorplan_model : require('../floorplan/floorplan_model.js');
     var SIDES = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
     var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -167,7 +168,7 @@ var cooling_report = (function() {
         }))+'<p class="m">g-value: the share of the sun\'s heat that the glass lets through. Windows are not opened to cool the house while it is warmer outdoors, unless set to be.</p>');
 
         // ---- what it rests on
-        var own = Object.keys(c.rooms || {}).some(function(k) { return c.rooms[k].gains!==undefined; }), set_up = house.horizon!==undefined || (c.site || {}).horizon!==undefined;
+        var own = Object.keys(c.rooms || {}).some(function(k) { return c.rooms[k].gains!==undefined || c.rooms[k].items; }), set_up = house.horizon!==undefined || (c.site || {}).horizon!==undefined;
         html = table(["", ""], [
             ["Weather", (file ? "From a file, "+esc(x.weather.label)+" ("+esc(x.weather.source)+"). Check whether it is a real or a design year" : "A real year, "+esc(x.weather.label)+", from Open-Meteo.com (CC BY 4.0). Not a design year")+". It reaches "+x.weather.summary.max.toFixed(1)+" °C, with "+x.weather.summary.days_over_25+" days of 25 °C or more."],
             ["Place", esc(c.site.lat)+", "+esc(c.site.lon)],
@@ -175,6 +176,11 @@ var cooling_report = (function() {
             ["Build-up", Object.keys(BUILDS).map(function(k) { var b = (house.build || {})[k]; return BUILDS[k]+": "+(b ? esc(b) : P.HOUSE.build[k]+" (assumed)"); }).join(". ")+"."],
             ["People and appliances", (own ? "As entered for some rooms, and otherwise typical" : "Typical")+" for how each room is used. These are for expected use, not the heavier figures of TM59."]
         ].map(function(r) { return ["<b>"+r[0]+"</b>", r[1]]; }));
+        var lists = x.plan.rooms.filter(function(r) { var s = (c.rooms || {})[r.id] || {}; return s.items && s.gains===undefined; });
+        if (lists.length) html += "<h3>People, lights and appliances entered</h3>"+table(["Room", "What is in it, with its average heat", "#Average"], lists.map(function(r) {
+            var g = G.read(c.rooms[r.id].items);
+            return [esc(x.q.names[r.id]), g.rows.map(function(q) { return esc((q.item.living && q.item.count!==1 ? +q.item.count.toFixed(2)+" × " : "")+q.name)+" "+q.mean.toFixed(q.mean<9.95 ? 1 : 0)+" W"; }).join(", ") || "Nothing", whole(g.mean)+" W"];
+        }));
         section("What this rests on", html);
 
         // ---- checks

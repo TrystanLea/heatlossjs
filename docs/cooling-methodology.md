@@ -99,8 +99,18 @@ Windows shut when it is warmer outside than in. In HeatLossJS, every measure can
 
 Two sets are needed, and results must say which was used:
 
-- **Expected use:** typical gains by room type, for design and running cost. In the test house these average about 360 W.
+- **Expected use:** for design and running cost. Either typical gains by room type, which average about 360 W in the test house, or a list of who and what is in each room (`cooling_gains.js`).
 - **TM59 profiles:** deliberately severe, for the TM59 checks. In the test house these average 878 W. **Do not tune expected use to match them.**
+
+A list puts each gain in its own room, as where heat is given off matters as well as how much:
+
+- **People** give off 75 W of heat that is felt when awake and 70% of that asleep, as TM59. A child is taken as 56 W, a cat as 10 W. Damp from people is not counted.
+- **Things** are entered as kWh a day, with the share that stays in the room. The rest of a dishwasher's or cooker's heat goes down the drain or into steam. The starting figures are estimates for efficient appliances, not measurements.
+- **Lights** follow the year as in SAP 2012 (L10): about 1.5 times their average in January and half in July.
+- **The ventilation unit** counts only for what its case gives off, as the heat of its fans is already in its rated heat recovery.
+- The tab adds up the electricity and the people, to set beside a meter reading and who lives there.
+
+The design heat loss for sizing radiators and the heat pump does not count any gains, as is usual. They count in the year's heating and cooling on the Cooling tab.
 
 ### Active cooling and sizing
 

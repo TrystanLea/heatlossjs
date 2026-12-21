@@ -10,7 +10,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm'), www = path.j
 // loaded together as on the page, with one global each
 var config = {};
 ["heatlossjs/ufh.js", "heatlossjs/calc.js", "floorplan/floorplan_model.js", "floorplan/auto_sizer.js", "floorplan/ufh_designer.js", "floorplan/wall_check.js", "floorplan/plan_file.js",
- "cooling/cooling_model.js", "cooling/cooling_plan.js", "cooling/cooling_weather.js", "cooling/cooling_checks.js"].forEach(function(f) { vm.runInThisContext(fs.readFileSync(path.join(www, f), "utf8"), { filename: f }); });
+ "cooling/cooling_model.js", "cooling/cooling_gains.js", "cooling/cooling_plan.js", "cooling/cooling_weather.js", "cooling/cooling_checks.js"].forEach(function(f) { vm.runInThisContext(fs.readFileSync(path.join(www, f), "utf8"), { filename: f }); });
 
 async function main() {
     var args = process.argv.slice(2), file = args[0];

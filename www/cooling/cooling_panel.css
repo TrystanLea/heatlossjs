@@ -44,3 +44,12 @@
 .cp-check th.num { width: 25%; }
 .cp-report { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; }
 .cp-report button { flex: none; }
+
+.cp-gains { margin-bottom: 10px; }
+.cp-gains .cp-sub small { font-weight: 400; }
+.cp-gains .cp-measure { padding: 6px 26px 6px 8px; margin-bottom: 6px; }
+.cp-gains .cp-measure .fp-field { margin-bottom: 5px; }
+.cp-gains .cp-measure select { padding: 4px 5px; }
+.cp-amounts { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.cp-amounts input { width: 56px; padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px; background: #fff; text-align: right; }
+.cp-amounts b { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -23,6 +23,7 @@
 //       sun_read_at: how far into each hour the sun figures belong, 0.5 for averages over the hour
 //   rooms: [{ id, z, area, volume, gains, supply, extract, infiltration, bridges, ground_bridges, heated, heat_to }]
 //       z: height of its floor. gains (W) and infiltration (air changes an hour) are schedules
+//       gains can also be a list of twelve schedules, one for each month
 //       bridges, ground_bridges: W/K to the air and to the ground. heated: false if it is left to float
 //   elements: [{ type, a, b, area, azimuth, tilt, layers: [{ d, k, c }] }]
 //       type: "wall", "roof", "floor", "inside wall" or "upper floor". a: the room inside, or below an upper floor
@@ -103,6 +104,7 @@ var cooling_model = (function() {
     function sum(list, f) { return list.reduce(function(s, x) { return s + (f ? f(x) : x); }, 0); }
     function at_hour(schedule, h) { return Array.isArray(schedule) ? schedule[Math.floor(h/24*schedule.length)] : schedule; }
     var AIRING = [0.5, 1];              // K over its heating setting that a room's windows are shut at, and opened at, in weather when heating may run
+    function in_month(schedule, month) { return Array.isArray(schedule) && Array.isArray(schedule[0]) ? schedule[month] : schedule; }
     function merged(defaults, given) {
         var out = Object.assign({}, defaults);
         for (var k in given) if (given[k]!==undefined) out[k] = given[k];
@@ -636,7 +638,7 @@ var cooling_model = (function() {
                 chill[win.i] += win.UA*cool[i];
             });
             for (r=0; r<N; r++) {
-                var q = rooms[r], g = at_hour(q.gains, h), placed = 0;
+                var q = rooms[r], g = at_hour(in_month(q.gains, date.getUTCMonth()), h), placed = 0;
                 q.faces.forEach(function(f) {
                     var x = tin[r]*f.share;
                     if (f.b) f.s.lit_b += x; else f.s.lit_a += x;
