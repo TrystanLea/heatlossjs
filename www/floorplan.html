@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>HeatLoss.js floor plan</title>
-<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=63" />
+<link rel="stylesheet" type="text/css" href="floorplan/floorplan.css?v=64" />
 <script>
 // The browser can keep this page without asking the server again, so a new ?v= on its scripts
 // would not be seen. Check the page on the server and reload once if it loads newer files.
@@ -60,7 +60,7 @@
       <input type="file" ref="open" style="display:none" accept=".json,application/json" @change="file_open">
       <button @click="file_save">{{ file ? 'Save a copy' : 'Save' }}</button>
       <button @click="open_table" title="Open the generated calculation in the original table view">Table view</button>
-      <button @click="intro_example=false; show_intro=true" title="What this tool does, and running it on your own computer">About</button>
+      <button @click="intro_example=false; intro_saved=false; show_intro=true" title="What this tool does, and running it on your own computer">About</button>
     </div>
   </header>
 
@@ -1110,8 +1110,18 @@
           while you watch it appear in the window and adjust it as it goes. Start the agent in a folder with your drawings and ask, for example:</p>
         <p class="fp-intro-prompt">Run <code>heatlossjs guide</code>, then work out the heat loss of this house from the drawings.</p>
       </div>
+      <div class="fp-intro-saved" v-if="intro_saved">
+        <b>You have a plan saved in this browser</b>
+        <p><b>{{ plan.project_name || 'Untitled' }}</b>, {{ plan.rooms.length }} {{ plan.rooms.length==1 ? 'room' : 'rooms' }}<template v-if="calc">, {{ fmt(calc.house.building_heatloss) }} W</template>.
+          Carry on with it, or start a new plan or open the example in its place. To keep a copy of it first, use <a href="#" @click.prevent="file_save">Save</a>.</p>
+      </div>
       <div class="fp-intro-buttons">
-        <template v-if="intro_example">
+        <template v-if="intro_saved">
+          <button class="primary" @click="show_intro=false">Carry on with my plan</button>
+          <button @click="file_new">Start a new plan</button>
+          <button @click="file_example">Open the example</button>
+        </template>
+        <template v-else-if="intro_example">
           <button class="primary" @click="file_new">Start my own plan</button>
           <button @click="show_intro=false">Explore the example</button>
         </template>
@@ -1190,17 +1200,17 @@
     </details>
   </div>
 </script>
-<script type="text/javascript" src="heatlossjs/ufh.js?v=63"></script>
-<script type="text/javascript" src="heatlossjs/calc.js?v=63"></script>
-<script type="text/javascript" src="floorplan/floorplan_model.js?v=63"></script>
-<script type="text/javascript" src="floorplan/similar_systems.js?v=63"></script>
-<script type="text/javascript" src="floorplan/auto_sizer.js?v=63"></script>
-<script type="text/javascript" src="floorplan/ufh_designer.js?v=63"></script>
-<script type="text/javascript" src="floorplan/radiator_library.js?v=63"></script>
-<script type="text/javascript" src="floorplan/wall_check.js?v=63"></script>
-<script type="text/javascript" src="floorplan/plan_file.js?v=63"></script>
-<script type="text/javascript" src="floorplan/live_file.js?v=63"></script>
-<script type="text/javascript" src="cooling/cooling_panel.js?v=63"></script>
-<script type="text/javascript" src="floorplan/floorplan.js?v=63"></script>
+<script type="text/javascript" src="heatlossjs/ufh.js?v=64"></script>
+<script type="text/javascript" src="heatlossjs/calc.js?v=64"></script>
+<script type="text/javascript" src="floorplan/floorplan_model.js?v=64"></script>
+<script type="text/javascript" src="floorplan/similar_systems.js?v=64"></script>
+<script type="text/javascript" src="floorplan/auto_sizer.js?v=64"></script>
+<script type="text/javascript" src="floorplan/ufh_designer.js?v=64"></script>
+<script type="text/javascript" src="floorplan/radiator_library.js?v=64"></script>
+<script type="text/javascript" src="floorplan/wall_check.js?v=64"></script>
+<script type="text/javascript" src="floorplan/plan_file.js?v=64"></script>
+<script type="text/javascript" src="floorplan/live_file.js?v=64"></script>
+<script type="text/javascript" src="cooling/cooling_panel.js?v=64"></script>
+<script type="text/javascript" src="floorplan/floorplan.js?v=64"></script>
 </body>
 </html>

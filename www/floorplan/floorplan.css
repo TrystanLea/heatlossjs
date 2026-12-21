@@ -173,7 +173,11 @@ kbd {
   background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px;
   padding: 10px 14px; margin-bottom: 12px;
 }
-.fp-intro-local p { margin: 6px 0 0; }
+.fp-intro-local p, .fp-intro-saved p { margin: 6px 0 0; }
+.fp-intro-saved {
+  background: var(--ok-soft); border-left: 3px solid var(--ok); border-radius: 6px;
+  padding: 10px 14px; margin-bottom: 12px;
+}
 .fp-intro-prompt { font-style: italic; }
 .fp-intro-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .fp-intro-buttons a { margin-left: auto; font-size: 0.9em; }

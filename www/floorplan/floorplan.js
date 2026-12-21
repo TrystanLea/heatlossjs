@@ -25,7 +25,9 @@ var ICONS = {
 function load_saved_plan() {
     try {
         var s = localStorage.getItem(STORAGE_KEY);
-        if (s) return JSON.parse(s);
+        // one with no rooms is not worth offering, the example is shown instead
+        var plan = s ? JSON.parse(s) : null;
+        if (plan && plan.rooms && plan.rooms.length) return plan;
     } catch (e) {}
     return null;
 }
@@ -104,9 +106,10 @@ var app = Vue.createApp({
         show_heat: true,
         solver: { running: false, steps: 0, balanced: false },
         similar: { loading: false, error: null, result: null, arotherm: false, key: "", spf: null, request: 0, sort: "spf", desc: true },
-        // Welcome on a first visit, see the intro in floorplan.html. Also opened from About.
-        show_intro: !saved_plan && !live_id,
-        intro_example: !!example_plan,
+        // Welcome each time the page is opened, see the intro in floorplan.html. Also opened from About.
+        show_intro: !live_id,
+        intro_example: !!example_plan,          // the example is shown, on a first visit
+        intro_saved: !live_id && !!saved_plan,  // the plan saved in this browser is shown, to carry on with or not
         // In the desktop version already, no need to suggest it, see mounted
         intro_local: !!live_id,
         dim_edit: null,
@@ -2326,6 +2329,7 @@ var app = Vue.createApp({
         },
         file_example: function() {
             if (this.plan.rooms.length && !confirm("Load the example house? Unsaved changes to this plan will be lost.")) return;
+            this.show_intro = false;
             var self = this;
             fetch_example().then(function(plan) { self.load_plan(plan); }).catch(function() {
                 alert("Could not load the example house");
