@@ -5,6 +5,7 @@ An open source room by room heat loss calculator. Draw a floor plan, see the hea
 ![Floor plan builder](heatlossjs2D.png)
 
 - **[Floor plan builder](#floor-plan-builder)**: draw rooms, windows, doors and radiators, with the heat loss shown on the plan.
+- **[Cooling](#cooling)**: summer temperatures room by room, and the cooling each room needs, hour by hour through a year of weather.
 - **[Desktop version](#desktop-version)**: the same in a window of its own on Linux, macOS and Windows. It can also work on a file together with an AI agent.
 - **[Install on a web server](#install-on-a-web-server)**: to use it in a browser.
 - **[Table interface](#table-interface)**: the original, minimal version, where each element is typed in.
@@ -27,6 +28,19 @@ Draw the building and its heat loss is worked out as you go. Use the [desktop ve
 - *Results > Similar systems* finds monitored systems on [heatpumpmonitor.org](https://heatpumpmonitor.org) that were measured to need about the same heat and flow temperature as the design, with their measured SPF. The browser reads the public data directly from heatpumpmonitor.org; only system ids are requested, nothing about the design is sent.
 
 Saved files are standard heatlossjs json with the plan stored under a `floorplan` key, so they open in both tools. *Table view* opens the generated calculation in the original [table interface](#table-interface).
+
+## Cooling
+
+![Cooling tab](heatlossjs_cooling.png)
+
+The *Cooling* tab works out how warm each room gets in summer, and how much cooling it needs, from the same floor plan. It runs a heat balance of every room and surface every ten minutes through a year of weather: the sun through each window, heat stored in floors and walls, and air through open windows.
+
+- Enter where the house is and get the weather for a year from [Open-Meteo](https://open-meteo.com/), or open an EPW weather file.
+- Set how the house is built, what surrounds it, the people, lights and appliances in each room, and the shades and opening of each window.
+- The plan shows each room's hottest hour with no cooling and with the fan coils on the plan. The table gives the cooling each room needs, and a chart shows the warmest days.
+- Overheating checks to TM59 and Approved Document O, and a report to print. These are indications, not compliance certificates.
+
+How it works and how it was tested, against the ASHRAE Standard 140 cases: [docs/cooling-methodology.md](docs/cooling-methodology.md).
 
 ## Ventilation heat loss
 
