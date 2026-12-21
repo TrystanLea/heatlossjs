@@ -102,6 +102,7 @@ var cooling_model = (function() {
     function between(h, span) { return span[0]<span[1] ? h>=span[0] && h<span[1] : h>=span[0] || h<span[1]; }
     function sum(list, f) { return list.reduce(function(s, x) { return s + (f ? f(x) : x); }, 0); }
     function at_hour(schedule, h) { return Array.isArray(schedule) ? schedule[Math.floor(h/24*schedule.length)] : schedule; }
+    var AIRING = [0.5, 1];              // K over its heating setting that a room's windows are shut at, and opened at, in weather when heating may run
     function merged(defaults, given) {
         var out = Object.assign({}, defaults);
         for (var k in given) if (given[k]!==undefined) out[k] = given[k];
@@ -658,6 +659,9 @@ var cooling_model = (function() {
             for (r=0; r<N; r++) if (rooms[r].supply) tie(r, rooms[r].supply, Ts);
             transfers.forEach(function(t) { carry(t.a, t.b, t.g); });
 
+            // weather that heating may run in, and not within its rest after cooling
+            var may_heat = set.heating && mean24<set.heating.below && !(set.heating.off_above!==null && To>set.heating.off_above) && k-cooled_at>=set.heating.rest*STEPS;
+
             // ---- open windows: each one's own exchange, de Gids and Phaff 1982
             var air_out = new Float64Array(N), U = w.wind[i]*site.wind_share, open = [];
             windows.forEach(function(win) {
@@ -665,12 +669,14 @@ var cooling_model = (function() {
                 if (!s) return;
                 var rule = rule_for(win, h, To), felt = T[win.i];
                 (s.rules || []).forEach(function(q, n) { if (q.if_warm_at && h>=q.if_warm_at[0] && h<q.if_warm_at[0]+1/STEPS) win.was_warm[n] = felt>q.if_warm_at[1]; });
-                var shut_below = rule && (rule.shut_below===undefined ? rule.above-1.5 : rule.shut_below);
+                var shut_below = rule && (rule.shut_below===undefined ? rule.above-1.5 : rule.shut_below), above = rule && rule.above;
+                // nobody airs a room that the heating would then have to warm: it is shut before that, or it would stand open with the heating on
+                if (may_heat && rule && rooms[win.i].heated) { var warm_to = at_hour(rooms[win.i].heat_to, h); shut_below = max(shut_below, warm_to+AIRING[0]); above = max(above, warm_to+AIRING[1]); }
                 if (!rule || !rule.even_if_warmer && To>felt-0.3 && To>20) win.gap = 0;
                 else if (rule.if_warm_at) win.gap = win.was_warm[s.rules.indexOf(rule)] ? rule.width : 0;
                 else if (rule.full!==undefined) win.gap = rule.width*max(0, min(1, (felt-rule.above)/(rule.full-rule.above)));
                 else if (felt<shut_below) win.gap = 0;
-                else if (felt>rule.above || win.gap) win.gap = rule.width;
+                else if (felt>above || win.gap) win.gap = rule.width;
                 if (!win.gap) return;
                 var area = s.kind==="slide" ? min(win.gap, s.width)*s.height : min(s.width*s.height, win.gap*(s.width+s.height));
                 open.push({ win: win, area: area, swap: area/2*sqrt(0.001*U*U + 0.0035*s.height*abs(X0[win.i]-To) + 0.01), net: 0 });
@@ -738,7 +744,7 @@ var cooling_model = (function() {
             function shortfall(r) { for (var c=0, x=-R[r]; c<N2; c++) x += M[r*N2+c]*X[c]; return x; }
 
             // ---- heating, in any room that would fall below its setting in the cold part of the year. With one thermostat, only while its room calls
-            if (set.heating && mean24<set.heating.below && !(set.heating.off_above!==null && To>set.heating.off_above) && k-cooled_at>=set.heating.rest*STEPS && (caller===undefined || X[caller]<at_hour(rooms[caller].heat_to, h)-1e-6)) {
+            if (may_heat && (caller===undefined || X[caller]<at_hour(rooms[caller].heat_to, h)-1e-6)) {
                 var cold = [];
                 for (r=0; r<N; r++) warm[r] = at_hour(rooms[r].heat_to, h);
                 for (var pass=0; pass<3; pass++) {
@@ -747,6 +753,12 @@ var cooling_model = (function() {
                     heated = true;
                     cold = cold.concat(more);
                     X = solve(M, R, N2, cold, warm);
+                }
+                // a room that its neighbours or its own gains keep warm enough needs no heat, and is let go rather than cooled to its setting
+                for (var kept=cold; heated; cold=kept) {
+                    kept = cold.filter(function(r) { return shortfall(r)>-1e-6; });
+                    if (kept.length===cold.length) break;
+                    X = solve(M, R, N2, kept, warm);
                 }
                 if (real) cold.forEach(function(r) {
                     var x = shortfall(r);

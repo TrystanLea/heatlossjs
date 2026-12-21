@@ -122,6 +122,10 @@ Shown next to the result:
 - **Output depends on water temperature.** HeatLossJS already stores fan coil output in W/K, which gives the dry cooling output at a given water temperature as a first estimate. Output is taken to follow that difference in a straight line, and the water's temperatures stay as entered whatever the load.
 - **Humidity is not modelled.** The prototype assumes that 20% of cooling goes into drying the air. There is no moisture balance and no condensation check, so the method cannot yet support cooling through a floor. The dew point outdoors, set against the water's flow temperature, gives only a rough warning.
 
+A heated room that its neighbours or its own gains keep above its setting is left to get warmer. Before 19 December 2026 it was held down at its setting, as if cooled for nothing. That moved the test house's yearly heating by 1%, and not its summer peaks.
+
+In weather when heating may run, a room's windows are shut at 0.5 °C above its heating setting and opened only from 1 °C above. Without this, the rule for nights left windows open with the heating on, which doubled the yearly heating of one house.
+
 ### Weather
 
 Hourly temperature, dew point, cloud, wind speed and direction, and direct and diffuse sun.
